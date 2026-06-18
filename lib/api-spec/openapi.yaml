@@ -3,20 +3,29 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: EVE Online Companion API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: EVE SSO authentication
+  - name: characters
+    description: Character management
+  - name: pi
+    description: Planetary Interaction
+  - name: industry
+    description: Industry jobs
+  - name: trade
+    description: Market orders and wallet
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +33,663 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/eve/login:
+    get:
+      operationId: eveLogin
+      tags: [auth]
+      summary: Initiate EVE SSO login
+      parameters:
+        - name: characterId
+          in: query
+          schema:
+            type: ["integer", "null"]
+          description: Optional existing character ID to re-auth
+      responses:
+        "302":
+          description: Redirect to EVE SSO
+
+  /auth/eve/callback:
+    get:
+      operationId: eveCallback
+      tags: [auth]
+      summary: EVE SSO callback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to app after auth
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out current session
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current session info
+      responses:
+        "200":
+          description: Session info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionInfo"
+
+  /characters:
+    get:
+      operationId: listCharacters
+      tags: [characters]
+      summary: List all authenticated characters
+      responses:
+        "200":
+          description: Characters list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Character"
+
+  /characters/{characterId}:
+    get:
+      operationId: getCharacter
+      tags: [characters]
+      summary: Get character details
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Character details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CharacterDetail"
+    delete:
+      operationId: removeCharacter
+      tags: [characters]
+      summary: Remove a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Character removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /characters/{characterId}/skills:
+    get:
+      operationId: getCharacterSkills
+      tags: [characters]
+      summary: Get character skill summary
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Skill summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillSummary"
+
+  /characters/{characterId}/wallet:
+    get:
+      operationId: getWallet
+      tags: [trade]
+      summary: Get character wallet balance
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Wallet balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletBalance"
+
+  /characters/{characterId}/wallet/transactions:
+    get:
+      operationId: getWalletTransactions
+      tags: [trade]
+      summary: Get wallet transactions
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Wallet transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalletTransaction"
+
+  /characters/{characterId}/orders:
+    get:
+      operationId: getMarketOrders
+      tags: [trade]
+      summary: Get active market orders
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Market orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MarketOrder"
+
+  /characters/{characterId}/orders/history:
+    get:
+      operationId: getOrderHistory
+      tags: [trade]
+      summary: Get completed market orders
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Completed orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MarketOrder"
+
+  /characters/{characterId}/trade/summary:
+    get:
+      operationId: getTradeSummary
+      tags: [trade]
+      summary: Get trade summary (totals, active buy/sell counts, recent P&L)
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeSummary"
+
+  /characters/{characterId}/pi/colonies:
+    get:
+      operationId: getPiColonies
+      tags: [pi]
+      summary: Get planetary colonies
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Colonies list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Colony"
+
+  /characters/{characterId}/pi/colonies/{planetId}:
+    get:
+      operationId: getColonyLayout
+      tags: [pi]
+      summary: Get detailed colony layout (pins, links, routes)
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planetId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Colony layout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColonyLayout"
+
+  /characters/{characterId}/pi/summary:
+    get:
+      operationId: getPiSummary
+      tags: [pi]
+      summary: PI overview (total colonies, extractors expiring soon, idle factories)
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: PI summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PiSummary"
+
+  /characters/{characterId}/industry/jobs:
+    get:
+      operationId: getIndustryJobs
+      tags: [industry]
+      summary: Get active industry jobs
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Industry jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IndustryJob"
+
+  /characters/{characterId}/industry/jobs/history:
+    get:
+      operationId: getIndustryJobHistory
+      tags: [industry]
+      summary: Get completed industry jobs
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Completed industry jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IndustryJob"
+
+  /characters/{characterId}/industry/summary:
+    get:
+      operationId: getIndustrySummary
+      tags: [industry]
+      summary: Industry overview (active slots, completing soon, skill queue)
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Industry summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndustrySummary"
+
+  /dashboard/overview:
+    get:
+      operationId: getDashboardOverview
+      tags: [characters]
+      summary: Multi-character dashboard overview (wallet totals, active jobs, orders summary)
+      responses:
+        "200":
+          description: Dashboard overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardOverview"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: ["string", "null"]
+
+    SessionInfo:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated:
+          type: boolean
+        primaryCharacterId:
+          type: ["integer", "null"]
+        characterCount:
+          type: integer
+
+    Character:
+      type: object
+      required: [characterId, characterName, corporationId, allianceId]
+      properties:
+        characterId:
+          type: integer
+        characterName:
+          type: string
+        corporationId:
+          type: integer
+        allianceId:
+          type: ["integer", "null"]
+        portraitUrl:
+          type: string
+        securityStatus:
+          type: number
+
+    CharacterDetail:
+      type: object
+      required: [characterId, characterName, corporationId, walletBalance]
+      properties:
+        characterId:
+          type: integer
+        characterName:
+          type: string
+        corporationId:
+          type: integer
+        allianceId:
+          type: ["integer", "null"]
+        portraitUrl:
+          type: string
+        securityStatus:
+          type: number
+        walletBalance:
+          type: number
+        activeIndustryJobs:
+          type: integer
+        activeMarketOrders:
+          type: integer
+        piColonies:
+          type: integer
+
+    SkillSummary:
+      type: object
+      required: [totalSp, unallocatedSp, skillsAtLevel5]
+      properties:
+        totalSp:
+          type: integer
+        unallocatedSp:
+          type: integer
+        skillsAtLevel5:
+          type: integer
+
+    WalletBalance:
+      type: object
+      required: [balance]
+      properties:
+        balance:
+          type: number
+
+    WalletTransaction:
+      type: object
+      required: [transactionId, date, quantity, typeId, typeName, unitPrice, isBuy, locationName]
+      properties:
+        transactionId:
+          type: integer
+        date:
+          type: string
+        quantity:
+          type: integer
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        unitPrice:
+          type: number
+        isBuy:
+          type: boolean
+        locationName:
+          type: string
+
+    MarketOrder:
+      type: object
+      required: [orderId, typeId, typeName, price, volumeRemain, volumeTotal, isBuyOrder, locationName, issued, state]
+      properties:
+        orderId:
+          type: integer
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        price:
+          type: number
+        volumeRemain:
+          type: integer
+        volumeTotal:
+          type: integer
+        isBuyOrder:
+          type: boolean
+        locationName:
+          type: string
+        issued:
+          type: string
+        duration:
+          type: integer
+        state:
+          type: string
+        escrow:
+          type: ["number", "null"]
+
+    TradeSummary:
+      type: object
+      required: [activeSellOrders, activeBuyOrders, totalSellValue, totalBuyEscrow, recentTransactions]
+      properties:
+        activeSellOrders:
+          type: integer
+        activeBuyOrders:
+          type: integer
+        totalSellValue:
+          type: number
+        totalBuyEscrow:
+          type: number
+        recentTransactions:
+          type: integer
+
+    Colony:
+      type: object
+      required: [planetId, planetName, planetType, solarSystemName, upgradeLevel, numPins, lastUpdate]
+      properties:
+        planetId:
+          type: integer
+        planetName:
+          type: string
+        planetType:
+          type: string
+        solarSystemName:
+          type: string
+        upgradeLevel:
+          type: integer
+        numPins:
+          type: integer
+        lastUpdate:
+          type: string
+
+    ColonyPin:
+      type: object
+      required: [pinId, typeId, typeName, latitude, longitude]
+      properties:
+        pinId:
+          type: integer
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        schematicId:
+          type: ["integer", "null"]
+        extractorDetails:
+          type: ["object", "null"]
+          properties:
+            productTypeId:
+              type: integer
+            productTypeName:
+              type: string
+            cycleTime:
+              type: integer
+            headRadius:
+              type: number
+            expiryTime:
+              type: ["string", "null"]
+
+    ColonyLayout:
+      type: object
+      required: [planetId, planetName, pins]
+      properties:
+        planetId:
+          type: integer
+        planetName:
+          type: string
+        pins:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColonyPin"
+
+    PiSummary:
+      type: object
+      required: [totalColonies, extractorsExpiringSoon, idleFactories, activeExtractors]
+      properties:
+        totalColonies:
+          type: integer
+        extractorsExpiringSoon:
+          type: integer
+        idleFactories:
+          type: integer
+        activeExtractors:
+          type: integer
+
+    IndustryJob:
+      type: object
+      required: [jobId, activityId, activityName, blueprintTypeName, productTypeName, runs, status, startDate, endDate, locationName]
+      properties:
+        jobId:
+          type: integer
+        activityId:
+          type: integer
+        activityName:
+          type: string
+        blueprintTypeName:
+          type: string
+        productTypeName:
+          type: string
+        runs:
+          type: integer
+        status:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        locationName:
+          type: string
+        completedRuns:
+          type: ["integer", "null"]
+        probability:
+          type: ["number", "null"]
+
+    IndustrySummary:
+      type: object
+      required: [activeJobs, completingWithin24h, manufacturingSlots, researchSlots]
+      properties:
+        activeJobs:
+          type: integer
+        completingWithin24h:
+          type: integer
+        manufacturingSlots:
+          type: integer
+        researchSlots:
+          type: integer
+        reactionJobs:
+          type: integer
+
+    DashboardOverview:
+      type: object
+      required: [characters, totalWalletBalance, totalActiveJobs, totalActiveOrders, totalColonies]
+      properties:
+        characters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Character"
+        totalWalletBalance:
+          type: number
+        totalActiveJobs:
+          type: integer
+        totalActiveOrders:
+          type: integer
+        totalColonies:
+          type: integer
