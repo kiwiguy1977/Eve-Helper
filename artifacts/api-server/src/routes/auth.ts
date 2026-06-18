@@ -15,7 +15,7 @@ const CLIENT_SECRET = process.env["EVE_CLIENT_SECRET"];
 const REDIRECT_URI = process.env["EVE_CALLBACK_URL"];
 
 const SCOPES = [
-  "esi-planets.read_planets.v1",
+  "esi-planets.manage_planets.v1",
   "esi-industry.read_character_jobs.v1",
   "esi-markets.read_character_orders.v1",
   "esi-wallet.read_character_wallet.v1",
