@@ -6,7 +6,8 @@ export function Login() {
   const { data: me } = useGetMe();
 
   const handleLogin = () => {
-    window.location.href = "/api/auth/eve/login";
+    const target = window.top ?? window;
+    target.location.href = window.location.origin + "/api/auth/eve/login";
   };
 
   return (
