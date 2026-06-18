@@ -1,8 +1,20 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
+import charactersRouter from "./characters";
+import piRouter from "./pi";
+import industryRouter from "./industry";
+import tradeRouter from "./trade";
+import dashboardRouter from "./dashboard";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+router.use(charactersRouter);
+router.use(piRouter);
+router.use(industryRouter);
+router.use(tradeRouter);
+router.use(dashboardRouter);
 
 export default router;

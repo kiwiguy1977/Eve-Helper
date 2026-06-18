@@ -26,3 +26,12 @@ externalPort = 8080
 [[ports]]
 localPort = 8081
 externalPort = 80
+
+[[ports]]
+localPort = 19656
+externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+EVE_CALLBACK_URL = "https://2b1502de-98b3-420d-9b74-2a84b359926c-00-u5aona0rdunl.picard.replit.dev/api/auth/eve/callback"
