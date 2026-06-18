@@ -11,30 +11,56 @@ import { PI } from "@/pages/PI";
 import { PIDetail } from "@/pages/PIDetail";
 import { Industry } from "@/pages/Industry";
 import { Trade } from "@/pages/Trade";
+import { useGetMe } from "@workspace/api-client-react";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 30_000,
+    },
+  },
+});
 
-function ProtectedRoutes() {
-  return (
-    <AppLayout>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/characters" component={Characters} />
-        <Route path="/pi" component={PI} />
-        <Route path="/pi/:planetId" component={PIDetail} />
-        <Route path="/industry" component={Industry} />
-        <Route path="/trade" component={Trade} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppLayout>
-  );
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { data: me, isLoading } = useGetMe();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <div className="text-primary font-mono text-sm animate-pulse tracking-widest">
+          INITIALIZING TERMINAL...
+        </div>
+      </div>
+    );
+  }
+
+  if (!me?.authenticated) {
+    return <Login />;
+  }
+
+  return <>{children}</>;
 }
 
-function Router() {
+function AppRouter() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
-      <Route path="/:rest*" component={ProtectedRoutes} />
+      <Route>
+        <AuthGate>
+          <AppLayout>
+            <Switch>
+              <Route path="/" component={Dashboard} />
+              <Route path="/characters" component={Characters} />
+              <Route path="/pi" component={PI} />
+              <Route path="/pi/:planetId" component={PIDetail} />
+              <Route path="/industry" component={Industry} />
+              <Route path="/trade" component={Trade} />
+              <Route component={NotFound} />
+            </Switch>
+          </AppLayout>
+        </AuthGate>
+      </Route>
     </Switch>
   );
 }
@@ -44,7 +70,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
+          <AppRouter />
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

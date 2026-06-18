@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -35,3 +35,6 @@ externalPort = 3000
 
 [userenv.shared]
 EVE_CALLBACK_URL = "https://2b1502de-98b3-420d-9b74-2a84b359926c-00-u5aona0rdunl.picard.replit.dev/api/auth/eve/callback"
+
+[nix]
+channel = "stable-25_05"
