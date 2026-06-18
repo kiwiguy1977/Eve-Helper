@@ -19,7 +19,6 @@ const SCOPES = [
   "esi-industry.read_character_jobs.v1",
   "esi-markets.read_character_orders.v1",
   "esi-wallet.read_character_wallet.v1",
-  "esi-wallet.read_character_transactions.v1",
   "esi-skills.read_skills.v1",
 ].join(" ");
 
