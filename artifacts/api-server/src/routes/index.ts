@@ -6,6 +6,7 @@ import piRouter from "./pi";
 import industryRouter from "./industry";
 import tradeRouter from "./trade";
 import dashboardRouter from "./dashboard";
+import assetsRouter from "./assets";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(piRouter);
 router.use(industryRouter);
 router.use(tradeRouter);
 router.use(dashboardRouter);
+router.use(assetsRouter);
 
 export default router;

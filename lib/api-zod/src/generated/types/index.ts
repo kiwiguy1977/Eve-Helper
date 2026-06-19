@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './assetItem';
+export * from './assetLocation';
+export * from './assetLocationLocationType';
 export * from './character';
 export * from './characterDetail';
 export * from './colony';

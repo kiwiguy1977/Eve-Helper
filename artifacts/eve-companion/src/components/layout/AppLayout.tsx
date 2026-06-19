@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
-import { LayoutDashboard, Users, Globe, Factory, ArrowRightLeft, LogOut, Loader2 } from "lucide-react";
+import { LayoutDashboard, Users, Globe, Factory, ArrowRightLeft, Package, LogOut, Loader2 } from "lucide-react";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
@@ -40,6 +40,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/pi", label: "Planetary Interaction", icon: Globe },
     { href: "/industry", label: "Industry", icon: Factory },
     { href: "/trade", label: "Trade", icon: ArrowRightLeft },
+    { href: "/assets", label: "Inventory", icon: Package },
   ];
 
   return (

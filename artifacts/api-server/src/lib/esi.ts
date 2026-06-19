@@ -262,6 +262,64 @@ export const ACTIVITY_NAMES: Record<number, string> = {
   11: "Reactions",
 };
 
+async function esiGetAllPages<T>(path: string, token: string): Promise<T[]> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "User-Agent": "EVE-Companion/1.0",
+    Authorization: `Bearer ${token}`,
+  };
+
+  const firstRes = await fetch(`${ESI_BASE}${path}`, { headers });
+  if (!firstRes.ok) {
+    const text = await firstRes.text();
+    throw new Error(`ESI error ${firstRes.status} for ${path}: ${text}`);
+  }
+
+  const totalPages = parseInt(firstRes.headers.get("X-Pages") ?? "1", 10);
+  const firstData = (await firstRes.json()) as T[];
+
+  if (totalPages <= 1) return firstData;
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      fetch(`${ESI_BASE}${path}?page=${i + 2}`, { headers }).then(
+        (r) => r.json() as Promise<T[]>
+      )
+    )
+  );
+
+  return [...firstData, ...rest.flat()];
+}
+
+export async function getCharacterAssets(characterId: number) {
+  const token = await getValidAccessToken(characterId);
+  return esiGetAllPages<{
+    item_id: number;
+    type_id: number;
+    location_id: number;
+    location_flag: string;
+    location_type: string;
+    quantity: number;
+    is_singleton: boolean;
+  }>(`/characters/${characterId}/assets/`, token);
+}
+
+export async function getStructureName(
+  characterId: number,
+  structureId: number
+): Promise<string | null> {
+  try {
+    const token = await getValidAccessToken(characterId);
+    const info = await esiGet<{ name: string }>(
+      `/universe/structures/${structureId}/`,
+      token
+    );
+    return info.name;
+  } catch {
+    return null;
+  }
+}
+
 export async function getTypeInfo(typeId: number) {
   try {
     const info = await esiGet<{ name: string; group_id: number }>(`/universe/types/${typeId}/`);

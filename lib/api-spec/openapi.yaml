@@ -20,6 +20,8 @@ tags:
     description: Industry jobs
   - name: trade
     description: Market orders and wallet
+  - name: assets
+    description: Personal asset inventory
 paths:
   /healthz:
     get:
@@ -391,6 +393,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/IndustrySummary"
 
+  /characters/{characterId}/assets:
+    get:
+      operationId: getCharacterAssets
+      tags: [assets]
+      summary: Get character assets grouped by location
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assets grouped by location
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssetLocation"
+
   /dashboard/overview:
     get:
       operationId: getDashboardOverview
@@ -676,6 +699,43 @@ components:
           type: integer
         reactionJobs:
           type: integer
+
+    AssetItem:
+      type: object
+      required: [itemId, typeId, typeName, quantity, locationFlag, isSingleton]
+      properties:
+        itemId:
+          type: integer
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        quantity:
+          type: integer
+        locationFlag:
+          type: string
+        isSingleton:
+          type: boolean
+
+    AssetLocation:
+      type: object
+      required: [locationId, locationName, locationType, itemCount, totalItems, items]
+      properties:
+        locationId:
+          type: integer
+        locationName:
+          type: string
+        locationType:
+          type: string
+          enum: [station, structure, solar_system, unknown]
+        itemCount:
+          type: integer
+        totalItems:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetItem"
 
     DashboardOverview:
       type: object

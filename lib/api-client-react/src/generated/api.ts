@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AssetLocation,
   Character,
   CharacterDetail,
   Colony,
@@ -1585,6 +1586,83 @@ export function useGetIndustrySummary<TData = Awaited<ReturnType<typeof getIndus
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetIndustrySummaryQueryOptions(characterId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCharacterAssetsUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/assets`
+}
+
+/**
+ * @summary Get character assets grouped by location
+ */
+export const getCharacterAssets = async (characterId: number, options?: RequestInit): Promise<AssetLocation[]> => {
+
+  return customFetch<AssetLocation[]>(getGetCharacterAssetsUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCharacterAssetsQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/assets`
+    ] as const;
+    }
+
+
+export const getGetCharacterAssetsQueryOptions = <TData = Awaited<ReturnType<typeof getCharacterAssets>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterAssets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCharacterAssetsQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCharacterAssets>>> = ({ signal }) => getCharacterAssets(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCharacterAssets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCharacterAssetsQueryResult = NonNullable<Awaited<ReturnType<typeof getCharacterAssets>>>
+export type GetCharacterAssetsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get character assets grouped by location
+ */
+
+export function useGetCharacterAssets<TData = Awaited<ReturnType<typeof getCharacterAssets>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterAssets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCharacterAssetsQueryOptions(characterId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

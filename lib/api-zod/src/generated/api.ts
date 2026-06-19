@@ -338,6 +338,31 @@ export const GetIndustrySummaryResponse = zod.object({
 
 
 /**
+ * @summary Get character assets grouped by location
+ */
+export const GetCharacterAssetsParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetCharacterAssetsResponseItem = zod.object({
+  "locationId": zod.number(),
+  "locationName": zod.string(),
+  "locationType": zod.enum(['station', 'structure', 'solar_system', 'unknown']),
+  "itemCount": zod.number(),
+  "totalItems": zod.number(),
+  "items": zod.array(zod.object({
+  "itemId": zod.number(),
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantity": zod.number(),
+  "locationFlag": zod.string(),
+  "isSingleton": zod.boolean()
+}))
+})
+export const GetCharacterAssetsResponse = zod.array(GetCharacterAssetsResponseItem)
+
+
+/**
  * @summary Multi-character dashboard overview (wallet totals, active jobs, orders summary)
  */
 export const GetDashboardOverviewResponse = zod.object({

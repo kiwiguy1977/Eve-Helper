@@ -163,6 +163,34 @@ export interface IndustrySummary {
   reactionJobs?: number;
 }
 
+export interface AssetItem {
+  itemId: number;
+  typeId: number;
+  typeName: string;
+  quantity: number;
+  locationFlag: string;
+  isSingleton: boolean;
+}
+
+export type AssetLocationLocationType = typeof AssetLocationLocationType[keyof typeof AssetLocationLocationType];
+
+
+export const AssetLocationLocationType = {
+  station: 'station',
+  structure: 'structure',
+  solar_system: 'solar_system',
+  unknown: 'unknown',
+} as const;
+
+export interface AssetLocation {
+  locationId: number;
+  locationName: string;
+  locationType: AssetLocationLocationType;
+  itemCount: number;
+  totalItems: number;
+  items: AssetItem[];
+}
+
 export interface DashboardOverview {
   characters: Character[];
   totalWalletBalance: number;
