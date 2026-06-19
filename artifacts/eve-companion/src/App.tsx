@@ -12,6 +12,7 @@ import { PIDetail } from "@/pages/PIDetail";
 import { Industry } from "@/pages/Industry";
 import { Trade } from "@/pages/Trade";
 import { Assets } from "@/pages/Assets";
+import { Wiki } from "@/pages/Wiki";
 import { useGetMe } from "@workspace/api-client-react";
 
 const queryClient = new QueryClient({
@@ -58,6 +59,7 @@ function AppRouter() {
               <Route path="/industry" component={Industry} />
               <Route path="/trade" component={Trade} />
               <Route path="/assets" component={Assets} />
+              <Route path="/wiki" component={Wiki} />
               <Route component={NotFound} />
             </Switch>
           </AppLayout>
