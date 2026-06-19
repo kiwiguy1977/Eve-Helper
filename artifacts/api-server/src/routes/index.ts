@@ -7,6 +7,8 @@ import industryRouter from "./industry";
 import tradeRouter from "./trade";
 import dashboardRouter from "./dashboard";
 import assetsRouter from "./assets";
+import blueprintsRouter from "./blueprints";
+import projectsRouter from "./projects";
 
 const router: IRouter = Router();
 
@@ -18,5 +20,7 @@ router.use(industryRouter);
 router.use(tradeRouter);
 router.use(dashboardRouter);
 router.use(assetsRouter);
+router.use(blueprintsRouter);
+router.use(projectsRouter);
 
 export default router;

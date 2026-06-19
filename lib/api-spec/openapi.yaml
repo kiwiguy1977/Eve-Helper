@@ -22,6 +22,8 @@ tags:
     description: Market orders and wallet
   - name: assets
     description: Personal asset inventory
+  - name: planner
+    description: Production project planner
 paths:
   /healthz:
     get:
@@ -414,6 +416,168 @@ paths:
                 items:
                   $ref: "#/components/schemas/AssetLocation"
 
+  /blueprints/search:
+    get:
+      operationId: searchBlueprints
+      tags: [planner]
+      summary: Search for manufacturable items by name
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching items with blueprints
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BlueprintSearchResult"
+
+  /blueprints/{typeId}/materials:
+    get:
+      operationId: getBlueprintMaterials
+      tags: [planner]
+      summary: Get BOM materials for a product type
+      parameters:
+        - name: typeId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: parentQty
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: me
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Blueprint materials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlueprintMaterials"
+
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [planner]
+      summary: List production projects for the current session
+      responses:
+        "200":
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectSummary"
+    post:
+      operationId: createProject
+      tags: [planner]
+      summary: Create a new production project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, productTypeId]
+              properties:
+                name:
+                  type: string
+                productTypeId:
+                  type: integer
+                runs:
+                  type: integer
+                  default: 1
+                me:
+                  type: integer
+                  default: 10
+      responses:
+        "201":
+          description: Created project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+
+  /projects/{id}:
+    get:
+      operationId: getProject
+      tags: [planner]
+      summary: Get a project by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+    put:
+      operationId: updateProject
+      tags: [planner]
+      summary: Update project name, settings, or BOM data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                runs:
+                  type: integer
+                me:
+                  type: integer
+                data:
+                  $ref: "#/components/schemas/ProjectData"
+      responses:
+        "200":
+          description: Updated project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+    delete:
+      operationId: deleteProject
+      tags: [planner]
+      summary: Delete a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
   /dashboard/overview:
     get:
       operationId: getDashboardOverview
@@ -736,6 +900,121 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssetItem"
+
+    BlueprintSearchResult:
+      type: object
+      required: [typeId, typeName]
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+
+    BomNode:
+      type: object
+      required: [typeId, typeName, quantityNeeded, quantityAvailable, decision, children, expanded]
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        quantityNeeded:
+          type: integer
+        quantityAvailable:
+          type: integer
+        decision:
+          type: string
+          enum: [buy, manufacture, pi]
+        piTier:
+          type: ["integer", "null"]
+        assignedCharacterId:
+          type: ["integer", "null"]
+        expanded:
+          type: boolean
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/BomNode"
+
+    BlueprintMaterials:
+      type: object
+      required: [blueprintTypeId, productTypeId, productQuantity, runsNeeded, time, materials]
+      properties:
+        blueprintTypeId:
+          type: integer
+        productTypeId:
+          type: integer
+        productQuantity:
+          type: integer
+        runsNeeded:
+          type: integer
+        time:
+          type: integer
+        materials:
+          type: array
+          items:
+            $ref: "#/components/schemas/BomNode"
+
+    ProjectData:
+      type: object
+      required: [bomNodes, notes, inventorySynced]
+      properties:
+        bomNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BomNode"
+        notes:
+          type: string
+        inventorySynced:
+          type: boolean
+
+    ProjectSummary:
+      type: object
+      required: [id, name, productTypeId, productName, runs, me, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        productTypeId:
+          type: integer
+        productName:
+          type: string
+        runs:
+          type: integer
+        me:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    Project:
+      type: object
+      required: [id, name, productTypeId, productName, runs, me, data, ownerCharacterIds, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        productTypeId:
+          type: integer
+        productName:
+          type: string
+        runs:
+          type: integer
+        me:
+          type: integer
+        data:
+          $ref: "#/components/schemas/ProjectData"
+        ownerCharacterIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
 
     DashboardOverview:
       type: object

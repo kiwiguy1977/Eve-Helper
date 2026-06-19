@@ -191,6 +191,73 @@ export interface AssetLocation {
   items: AssetItem[];
 }
 
+export interface BlueprintSearchResult {
+  typeId: number;
+  typeName: string;
+}
+
+export type BomNodeDecision = typeof BomNodeDecision[keyof typeof BomNodeDecision];
+
+
+export const BomNodeDecision = {
+  buy: 'buy',
+  manufacture: 'manufacture',
+  pi: 'pi',
+} as const;
+
+export interface BomNode {
+  typeId: number;
+  typeName: string;
+  quantityNeeded: number;
+  quantityAvailable: number;
+  decision: BomNodeDecision;
+  /** @nullable */
+  piTier?: number | null;
+  /** @nullable */
+  assignedCharacterId?: number | null;
+  expanded: boolean;
+  children: BomNode[];
+}
+
+export interface BlueprintMaterials {
+  blueprintTypeId: number;
+  productTypeId: number;
+  productQuantity: number;
+  runsNeeded: number;
+  time: number;
+  materials: BomNode[];
+}
+
+export interface ProjectData {
+  bomNodes: BomNode[];
+  notes: string;
+  inventorySynced: boolean;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  productTypeId: number;
+  productName: string;
+  runs: number;
+  me: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  productTypeId: number;
+  productName: string;
+  runs: number;
+  me: number;
+  data: ProjectData;
+  ownerCharacterIds: number[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DashboardOverview {
   characters: Character[];
   totalWalletBalance: number;
@@ -210,5 +277,28 @@ characterId?: number | null;
 export type EveCallbackParams = {
 code: string;
 state: string;
+};
+
+export type SearchBlueprintsParams = {
+q: string;
+};
+
+export type GetBlueprintMaterialsParams = {
+parentQty?: number;
+me?: number;
+};
+
+export type CreateProjectBody = {
+  name: string;
+  productTypeId: number;
+  runs?: number;
+  me?: number;
+};
+
+export type UpdateProjectBody = {
+  name?: string;
+  runs?: number;
+  me?: number;
+  data?: ProjectData;
 };
 

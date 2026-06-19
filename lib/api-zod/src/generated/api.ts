@@ -363,6 +363,189 @@ export const GetCharacterAssetsResponse = zod.array(GetCharacterAssetsResponseIt
 
 
 /**
+ * @summary Search for manufacturable items by name
+ */
+export const SearchBlueprintsQueryParams = zod.object({
+  "q": zod.coerce.string()
+})
+
+export const SearchBlueprintsResponseItem = zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string()
+})
+export const SearchBlueprintsResponse = zod.array(SearchBlueprintsResponseItem)
+
+
+/**
+ * @summary Get BOM materials for a product type
+ */
+export const GetBlueprintMaterialsParams = zod.object({
+  "typeId": zod.coerce.number()
+})
+
+export const getBlueprintMaterialsQueryParentQtyDefault = 1;
+export const getBlueprintMaterialsQueryMeDefault = 10;
+
+export const GetBlueprintMaterialsQueryParams = zod.object({
+  "parentQty": zod.coerce.number().default(getBlueprintMaterialsQueryParentQtyDefault),
+  "me": zod.coerce.number().default(getBlueprintMaterialsQueryMeDefault)
+})
+
+export const GetBlueprintMaterialsResponse = zod.object({
+  "blueprintTypeId": zod.number(),
+  "productTypeId": zod.number(),
+  "productQuantity": zod.number(),
+  "runsNeeded": zod.number(),
+  "time": zod.number(),
+  "materials": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityNeeded": zod.number(),
+  "quantityAvailable": zod.number(),
+  "decision": zod.enum(['buy', 'manufacture', 'pi']),
+  "piTier": zod.number().nullish(),
+  "assignedCharacterId": zod.number().nullish(),
+  "expanded": zod.boolean(),
+  "children": zod.array(zod.unknown())
+}))
+})
+
+
+/**
+ * @summary List production projects for the current session
+ */
+export const ListProjectsResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "productTypeId": zod.number(),
+  "productName": zod.string(),
+  "runs": zod.number(),
+  "me": zod.number(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListProjectsResponse = zod.array(ListProjectsResponseItem)
+
+
+/**
+ * @summary Create a new production project
+ */
+export const createProjectBodyRunsDefault = 1;
+export const createProjectBodyMeDefault = 10;
+
+export const CreateProjectBody = zod.object({
+  "name": zod.string(),
+  "productTypeId": zod.number(),
+  "runs": zod.number().default(createProjectBodyRunsDefault),
+  "me": zod.number().default(createProjectBodyMeDefault)
+})
+
+
+/**
+ * @summary Get a project by ID
+ */
+export const GetProjectParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetProjectResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "productTypeId": zod.number(),
+  "productName": zod.string(),
+  "runs": zod.number(),
+  "me": zod.number(),
+  "data": zod.object({
+  "bomNodes": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityNeeded": zod.number(),
+  "quantityAvailable": zod.number(),
+  "decision": zod.enum(['buy', 'manufacture', 'pi']),
+  "piTier": zod.number().nullish(),
+  "assignedCharacterId": zod.number().nullish(),
+  "expanded": zod.boolean(),
+  "children": zod.array(zod.unknown())
+})),
+  "notes": zod.string(),
+  "inventorySynced": zod.boolean()
+}),
+  "ownerCharacterIds": zod.array(zod.number()),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Update project name, settings, or BOM data
+ */
+export const UpdateProjectParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateProjectBody = zod.object({
+  "name": zod.string().optional(),
+  "runs": zod.number().optional(),
+  "me": zod.number().optional(),
+  "data": zod.object({
+  "bomNodes": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityNeeded": zod.number(),
+  "quantityAvailable": zod.number(),
+  "decision": zod.enum(['buy', 'manufacture', 'pi']),
+  "piTier": zod.number().nullish(),
+  "assignedCharacterId": zod.number().nullish(),
+  "expanded": zod.boolean(),
+  "children": zod.array(zod.unknown())
+})),
+  "notes": zod.string(),
+  "inventorySynced": zod.boolean()
+}).optional()
+})
+
+export const UpdateProjectResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "productTypeId": zod.number(),
+  "productName": zod.string(),
+  "runs": zod.number(),
+  "me": zod.number(),
+  "data": zod.object({
+  "bomNodes": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityNeeded": zod.number(),
+  "quantityAvailable": zod.number(),
+  "decision": zod.enum(['buy', 'manufacture', 'pi']),
+  "piTier": zod.number().nullish(),
+  "assignedCharacterId": zod.number().nullish(),
+  "expanded": zod.boolean(),
+  "children": zod.array(zod.unknown())
+})),
+  "notes": zod.string(),
+  "inventorySynced": zod.boolean()
+}),
+  "ownerCharacterIds": zod.array(zod.number()),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a project
+ */
+export const DeleteProjectParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteProjectResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().nullish()
+})
+
+
+/**
  * @summary Multi-character dashboard overview (wallet totals, active jobs, orders summary)
  */
 export const GetDashboardOverviewResponse = zod.object({
