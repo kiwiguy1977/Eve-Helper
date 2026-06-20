@@ -17,18 +17,29 @@ function sessionCharIds(req: Express.Request): number[] {
 }
 
 function updateBomNodeQty(nodes: BomNode[], mineralTypeId: number, quantityAdded: number): BomNode[] {
-  return nodes.map((n) => {
-    if (n.typeId === mineralTypeId) {
-      return {
-        ...n,
-        quantityAvailable: Math.min(n.quantityNeeded, n.quantityAvailable + quantityAdded),
-      };
-    }
-    if (n.children.length > 0) {
-      return { ...n, children: updateBomNodeQty(n.children, mineralTypeId, quantityAdded) };
-    }
-    return n;
-  });
+  // Distribute `quantityAdded` across matching nodes using a decrementing remainder pool
+  // so the same mineral appearing in multiple BOM nodes is not over-credited.
+  let remaining = quantityAdded;
+
+  function walk(ns: BomNode[]): BomNode[] {
+    return ns.map((n) => {
+      if (remaining <= 0) return n;
+      if (n.typeId === mineralTypeId) {
+        const canAdd = Math.min(remaining, n.quantityNeeded - n.quantityAvailable);
+        if (canAdd > 0) {
+          remaining -= canAdd;
+          return { ...n, quantityAvailable: n.quantityAvailable + canAdd };
+        }
+        return n;
+      }
+      if (n.children.length > 0) {
+        return { ...n, children: walk(n.children) };
+      }
+      return n;
+    });
+  }
+
+  return walk(nodes);
 }
 
 router.get("/mining/minerals", requireAuth, (_req, res) => {
@@ -170,9 +181,28 @@ router.patch("/mining/assignments/:id", requireAuth, async (req, res) => {
     body.quantityDone = qd;
   }
 
+  const isCompletingNow = body.status === "complete" && existing.status !== "complete";
+  const projectId = existing.projectId;
+
+  // When transitioning to complete, determine the definitive quantity mined
+  // BEFORE the DB update so it can be persisted atomically in the same write.
+  let quantityMined = 0;
+  if (isCompletingNow) {
+    quantityMined =
+      (body.quantityDone !== undefined && body.quantityDone > 0)
+        ? body.quantityDone
+        : (existing.quantityDone && existing.quantityDone > 0)
+        ? existing.quantityDone
+        : existing.quantityTarget;
+  }
+
   const updates: Partial<typeof existing> = { updatedAt: new Date() };
   if (body.status !== undefined) updates.status = body.status;
   if (body.quantityDone !== undefined) updates.quantityDone = body.quantityDone;
+  // Ensure quantityDone is persisted on the record when completing
+  if (isCompletingNow && quantityMined > 0 && !updates.quantityDone) {
+    updates.quantityDone = quantityMined;
+  }
 
   try {
     const [updated] = await db
@@ -181,20 +211,7 @@ router.patch("/mining/assignments/:id", requireAuth, async (req, res) => {
       .where(eq(miningAssignmentsTable.id, id))
       .returning();
 
-    const isCompletingNow = body.status === "complete" && existing.status !== "complete";
-    const projectId = existing.projectId;
-
     if (isCompletingNow && projectId) {
-      // If no explicit quantityDone provided (or it's 0), assume the full target was mined.
-      // Prefer body.quantityDone if provided and > 0, else existing.quantityDone if > 0, else target.
-      const quantityMined =
-        (body.quantityDone !== undefined && body.quantityDone > 0)
-          ? body.quantityDone
-          : (existing.quantityDone && existing.quantityDone > 0)
-          ? existing.quantityDone
-          : existing.quantityTarget;
-      // Persist quantityDone = quantityMined in the saved record if not already set
-      if (!updates.quantityDone) updates.quantityDone = quantityMined;
       if (quantityMined > 0) {
         const [project] = await db
           .select()

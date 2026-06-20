@@ -165,13 +165,29 @@ function collectPiNodes(nodes: BomNode[]): Array<{ typeId: number; typeName: str
 
 const MINERAL_TYPE_IDS = new Set([34, 35, 36, 37, 38, 39, 40, 11399]);
 
-function collectBuyMineralNodes(nodes: BomNode[]): Array<{ typeId: number; typeName: string; quantityNeeded: number; quantityAvailable: number }> {
-  const result: Array<{ typeId: number; typeName: string; quantityNeeded: number; quantityAvailable: number }> = [];
-  for (const n of nodes) {
-    if (n.decision === "buy" && MINERAL_TYPE_IDS.has(n.typeId)) {
-      result.push({ typeId: n.typeId, typeName: n.typeName, quantityNeeded: n.quantityNeeded, quantityAvailable: n.quantityAvailable });
+function collectBuyMineralDeficits(nodes: BomNode[]): Array<{ typeId: number; typeName: string; deficit: number }> {
+  // Recursively collect buy-decision raw mineral nodes, aggregate quantities by typeId,
+  // and exclude any where quantityAvailable already meets the need (deficit <= 0).
+  const totals = new Map<number, { typeName: string; needed: number; available: number }>();
+  function walk(ns: BomNode[]) {
+    for (const n of ns) {
+      if (n.decision === "buy" && MINERAL_TYPE_IDS.has(n.typeId)) {
+        const existing = totals.get(n.typeId);
+        if (existing) {
+          existing.needed += n.quantityNeeded;
+          existing.available += n.quantityAvailable;
+        } else {
+          totals.set(n.typeId, { typeName: n.typeName, needed: n.quantityNeeded, available: n.quantityAvailable });
+        }
+      }
+      if (n.children.length) walk(n.children);
     }
-    result.push(...collectBuyMineralNodes(n.children));
+  }
+  walk(nodes);
+  const result: Array<{ typeId: number; typeName: string; deficit: number }> = [];
+  for (const [typeId, { typeName, needed, available }] of totals) {
+    const deficit = needed - available;
+    if (deficit > 0) result.push({ typeId, typeName, deficit });
   }
   return result;
 }
@@ -231,8 +247,8 @@ export function PlannerDetail() {
   const piNodes = collectPiNodes(currentBom);
   const hasPiNodes = piNodes.length > 0;
 
-  const buyMineralNodes = collectBuyMineralNodes(currentBom);
-  const hasBuyMinerals = buyMineralNodes.length > 0;
+  const buyMineralDeficits = collectBuyMineralDeficits(currentBom);
+  const hasBuyMinerals = buyMineralDeficits.length > 0;
 
   const handleGenerateJobs = () => {
     generateJobs.mutate(
@@ -449,8 +465,8 @@ export function PlannerDetail() {
                   variant="outline"
                   className="gap-1.5 border-yellow-500/40 text-yellow-400 hover:bg-yellow-500/10"
                   onClick={() => {
-                    const mineralsParam = buyMineralNodes
-                      .map((m) => `${m.typeId}:${Math.max(1, m.quantityNeeded - m.quantityAvailable)}`)
+                    const mineralsParam = buyMineralDeficits
+                      .map((m) => `${m.typeId}:${m.deficit}`)
                       .join(",");
                     setLocation(`/mining?minerals=${encodeURIComponent(mineralsParam)}&projectId=${project!.id}`);
                   }}
@@ -459,7 +475,7 @@ export function PlannerDetail() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {`Send ${buyMineralNodes.length} raw mineral${buyMineralNodes.length !== 1 ? "s" : ""} to Mining Planner`}
+                {`Send ${buyMineralDeficits.length} raw mineral${buyMineralDeficits.length !== 1 ? "s" : ""} deficits to Mining Planner`}
               </TooltipContent>
             </Tooltip>
           )}
