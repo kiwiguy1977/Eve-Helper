@@ -247,6 +247,10 @@ export function PlannerDetail() {
         onSuccess: (plan) => {
           setActivePiPlan(plan);
           queryClient.invalidateQueries({ queryKey: getGetPiPlanQueryKey(id) });
+          // Also refresh getProject so project.data.piPlan is in sync;
+          // without this, a subsequent BOM save would use stale project data
+          // and overwrite (wipe) the newly generated plan.
+          queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(id) });
           toast({ title: "PI plan generated and saved" });
         },
         onError: (err: unknown) => {
