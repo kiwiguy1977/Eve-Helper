@@ -1161,12 +1161,18 @@ components:
 
     CharacterImplant:
       type: object
-      required: [typeId, typeName]
+      required: [typeId, typeName, slot, bonus]
       properties:
         typeId:
           type: integer
         typeName:
           type: string
+        slot:
+          type: integer
+          description: Implant slot (1-10); 0 if unknown
+        bonus:
+          type: string
+          description: Human-readable bonus text (e.g. "+4 Perception" or trait description)
 
     JumpClone:
       type: object

@@ -10,6 +10,7 @@ import {
   getMarketOrders,
   getPiColonies,
   getCharacterImplants,
+  getImplantTypeInfo,
   getCharacterClones,
   getCharacterLoyaltyPoints,
   getCharacterStandings,
@@ -159,14 +160,10 @@ router.get("/characters/:characterId/implants", requireAuth, async (req, res) =>
   }
 
   const typeIds = await getCharacterImplants(characterId);
-  const names = await resolveNames(typeIds);
+  const implantInfos = await Promise.all(typeIds.map((id) => getImplantTypeInfo(id)));
+  implantInfos.sort((a, b) => a.slot - b.slot);
 
-  return res.json(
-    typeIds.map((typeId) => ({
-      typeId,
-      typeName: names.get(typeId) ?? `Type ${typeId}`,
-    }))
-  );
+  return res.json(implantInfos);
 });
 
 router.get("/characters/:characterId/clones", requireAuth, async (req, res) => {

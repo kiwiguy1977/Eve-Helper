@@ -576,7 +576,9 @@ export const GetCharacterImplantsParams = zod.object({
 
 export const GetCharacterImplantsResponseItem = zod.object({
   "typeId": zod.number(),
-  "typeName": zod.string()
+  "typeName": zod.string(),
+  "slot": zod.number().describe('Implant slot (1-10); 0 if unknown'),
+  "bonus": zod.string().describe('Human-readable bonus text (e.g. \"+4 Perception\" or trait description)')
 })
 export const GetCharacterImplantsResponse = zod.array(GetCharacterImplantsResponseItem)
 
@@ -596,7 +598,9 @@ export const GetCharacterClonesResponse = zod.object({
   "name": zod.string().nullish(),
   "implants": zod.array(zod.object({
   "typeId": zod.number(),
-  "typeName": zod.string()
+  "typeName": zod.string(),
+  "slot": zod.number().describe('Implant slot (1-10); 0 if unknown'),
+  "bonus": zod.string().describe('Human-readable bonus text (e.g. \"+4 Perception\" or trait description)')
 }))
 })),
   "lastCloneJumpDate": zod.string().nullish()

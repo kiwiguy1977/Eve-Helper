@@ -335,6 +335,67 @@ export async function getCharacterImplants(characterId: number): Promise<number[
   return esiGet<number[]>(`/characters/${characterId}/implants/`, token);
 }
 
+const CHAR_ATTRIBUTE_BONUS_NAMES: Record<number, string> = {
+  175: "Perception",
+  176: "Memory",
+  177: "Willpower",
+  164: "Intelligence",
+  165: "Charisma",
+};
+
+export async function getImplantTypeInfo(typeId: number): Promise<{
+  typeId: number;
+  typeName: string;
+  slot: number;
+  bonus: string;
+}> {
+  try {
+    const info = await esiGet<{
+      name: string;
+      dogma_attributes?: { attribute_id: number; value: number }[];
+      traits?: {
+        types?: Record<string, Array<{ bonus: number; bonus_text: string }>>;
+        skills?: Array<{ bonus: number; bonus_text: string }>;
+        misc?: Array<{ bonus: number; bonus_text: string }>;
+      };
+    }>(`/universe/types/${typeId}/`);
+
+    const attrs = info.dogma_attributes ?? [];
+    const slotAttr = attrs.find((a) => a.attribute_id === 331);
+    const slot = slotAttr ? Math.round(slotAttr.value) : 0;
+
+    nameCache.set(typeId, info.name);
+
+    let bonus = "";
+
+    // Try known character attribute bonus IDs first (slots 1–5)
+    for (const [attrId, attrName] of Object.entries(CHAR_ATTRIBUTE_BONUS_NAMES)) {
+      const attr = attrs.find((a) => a.attribute_id === parseInt(attrId));
+      if (attr && attr.value > 0) {
+        bonus = `+${attr.value} ${attrName}`;
+        break;
+      }
+    }
+
+    // Fall back to traits text for hardwired implants (slots 6–10)
+    if (!bonus && info.traits) {
+      const allTraits = [
+        ...Object.values(info.traits.types ?? {}).flat(),
+        ...(info.traits.skills ?? []),
+        ...(info.traits.misc ?? []),
+      ];
+      const traitText = allTraits
+        .map((t) => t.bonus_text.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim())
+        .filter(Boolean)[0];
+      if (traitText) bonus = traitText;
+    }
+
+    return { typeId, typeName: info.name, slot, bonus };
+  } catch {
+    return { typeId, typeName: `Type ${typeId}`, slot: 0, bonus: "" };
+  }
+}
+
 export async function getCharacterClones(characterId: number) {
   const token = await getValidAccessToken(characterId);
   return esiGet<{

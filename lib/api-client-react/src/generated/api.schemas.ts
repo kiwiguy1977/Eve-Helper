@@ -271,6 +271,10 @@ export interface DashboardOverview {
 export interface CharacterImplant {
   typeId: number;
   typeName: string;
+  /** Implant slot (1-10); 0 if unknown */
+  slot: number;
+  /** Human-readable bonus text (e.g. "+4 Perception" or trait description) */
+  bonus: string;
 }
 
 export interface JumpClone {

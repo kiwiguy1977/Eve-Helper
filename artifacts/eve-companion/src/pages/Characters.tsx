@@ -235,7 +235,7 @@ function CharacterDetailPanel({ characterId }: { characterId: number }) {
         {loadingImplants ? (
           <div className="space-y-2">
             {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-9 w-full" />
+              <Skeleton key={i} className="h-14 w-full" />
             ))}
           </div>
         ) : !implants || implants.length === 0 ? (
@@ -243,12 +243,15 @@ function CharacterDetailPanel({ characterId }: { characterId: number }) {
             No implants fitted in active clone.
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="space-y-1.5">
             {implants.map((imp) => (
               <div
                 key={imp.typeId}
-                className="flex items-center gap-2 p-2 rounded bg-secondary/40 border border-border"
+                className="flex items-center gap-3 p-2.5 rounded bg-secondary/40 border border-border"
               >
+                <div className="text-xs font-mono font-bold text-primary/70 bg-primary/10 px-1.5 py-0.5 rounded min-w-[44px] text-center shrink-0">
+                  {imp.slot > 0 ? `SL ${imp.slot}` : "—"}
+                </div>
                 <img
                   src={`https://images.evetech.net/types/${imp.typeId}/icon?size=32`}
                   alt={imp.typeName}
@@ -257,7 +260,12 @@ function CharacterDetailPanel({ characterId }: { characterId: number }) {
                     (e.target as HTMLImageElement).style.display = "none";
                   }}
                 />
-                <span className="text-sm text-foreground truncate">{imp.typeName}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm text-foreground truncate">{imp.typeName}</div>
+                  {imp.bonus && (
+                    <div className="text-xs text-emerald-400 font-mono truncate">{imp.bonus}</div>
+                  )}
+                </div>
               </div>
             ))}
           </div>
