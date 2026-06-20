@@ -24,7 +24,12 @@ router.get("/characters/:characterId/wallet/transactions", requireAuth, async (r
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const txs = await getWalletTransactions(characterId);
+  let txs: Awaited<ReturnType<typeof getWalletTransactions>> = [];
+  try {
+    txs = await getWalletTransactions(characterId);
+  } catch {
+    return res.json([]);
+  }
   const typeIds = [...new Set(txs.map((t) => t.type_id))];
   const locationIds = [...new Set(txs.map((t) => t.location_id))];
   const names = await resolveNames([...typeIds, ...locationIds]);
@@ -98,7 +103,7 @@ router.get("/characters/:characterId/trade/summary", requireAuth, async (req, re
 
   const [orders, txs] = await Promise.all([
     getMarketOrders(characterId),
-    getWalletTransactions(characterId),
+    getWalletTransactions(characterId).catch(() => [] as Awaited<ReturnType<typeof getWalletTransactions>>),
   ]);
 
   const sellOrders = orders.filter((o) => !o.is_buy_order);
