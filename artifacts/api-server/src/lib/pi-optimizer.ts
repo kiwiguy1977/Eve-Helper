@@ -416,6 +416,20 @@ export async function optimizePiPlan(
   };
 }
 
+/**
+ * Performs BFS up to `maxDepth` jumps from homeSystemId.
+ * Returns a distMap (systemId -> minimum jumps) for all discovered systems,
+ * plus a cache of system infos fetched along the way.
+ *
+ * Frontier sizes are bounded per level to avoid excessive ESI calls:
+ *   level 1 — all direct neighbours (≤ 15)
+ *   level 2 — up to LEVEL2_CAP new systems
+ *   level 3 — up to LEVEL3_CAP new systems
+ */
+const LEVEL2_CAP = 30;
+const LEVEL3_CAP = 30;
+const STARGATES_PER_SYSTEM = 12;
+
 async function buildSystemCheck(
   homeSystemId: number | null,
   neededTypes: string[]
@@ -437,83 +451,85 @@ async function buildSystemCheck(
 
     const suggestions: PiNearbySystem[] = [];
 
-    if (missing.length > 0 && homeInfo.stargateIds.length > 0) {
-      // BFS up to 2 jumps from home system.
-      // Level 1: resolve all immediate neighbor system IDs.
-      const l1Ids = await Promise.allSettled(
-        homeInfo.stargateIds.slice(0, 12).map((sgId) =>
-          getStargateDestinationSystem(sgId)
-        )
-      );
+    if (missing.length > 0) {
+      // BFS to depth 3.  distMap records the shortest jump distance to each
+      // visited system, guaranteeing we never revisit a node and that any
+      // distance we record is the minimum possible.
+      const distMap = new Map<number, number>([[homeSystemId, 0]]);
+      const infoCache = new Map<number, Awaited<ReturnType<typeof getSystemInfo>>>();
+      infoCache.set(homeSystemId, homeInfo);
 
-      const visited = new Set<number>([homeSystemId]);
-      const level1: number[] = [];
-      for (const r of l1Ids) {
-        if (r.status === "fulfilled" && !visited.has(r.value)) {
-          visited.add(r.value);
-          level1.push(r.value);
-        }
-      }
+      // frontier: system IDs whose stargates we'll expand next.
+      let frontier: number[] = [homeSystemId];
 
-      // Level 1: fetch system infos in parallel.
-      const l1Infos = await Promise.allSettled(
-        level1.map(async (sysId) => ({
-          systemId: sysId,
-          jumps: 1,
-          info: await getSystemInfo(sysId),
-        }))
-      );
+      const levelCap = [Infinity, 15, LEVEL2_CAP, LEVEL3_CAP];
 
-      const level2Candidates: Array<{ systemId: number; stargateIds: number[] }> = [];
+      for (let depth = 1; depth <= 3; depth++) {
+        if (frontier.length === 0) break;
 
-      for (const r of l1Infos) {
-        if (r.status !== "fulfilled") continue;
-        const { systemId, jumps, info } = r.value;
-        const types = [...new Set(info.planets.map((p) => p.planetType))];
-        if (missing.some((t) => types.includes(t))) {
-          suggestions.push({ systemId, systemName: info.name, planetTypes: types, jumps });
-        }
-        // Collect for level-2 expansion (limit to avoid excessive requests).
-        if (suggestions.length < 5 && info.stargateIds.length > 0) {
-          level2Candidates.push({ systemId, stargateIds: info.stargateIds });
-        }
-      }
-
-      // Level 2: if we still want more suggestions, expand one further hop.
-      if (suggestions.length < 3 && level2Candidates.length > 0) {
-        const l2Promises: Promise<number>[] = [];
-        for (const cand of level2Candidates.slice(0, 4)) {
-          for (const sgId of cand.stargateIds.slice(0, 5)) {
-            l2Promises.push(getStargateDestinationSystem(sgId));
+        // Resolve stargates of every system in the current frontier.
+        const stargateJobs: Promise<number>[] = [];
+        for (const sysId of frontier) {
+          const info = infoCache.get(sysId);
+          if (!info) continue;
+          for (const sgId of info.stargateIds.slice(0, STARGATES_PER_SYSTEM)) {
+            stargateJobs.push(getStargateDestinationSystem(sgId));
           }
         }
 
-        const l2Results = await Promise.allSettled(l2Promises);
-        const level2: number[] = [];
-        for (const r of l2Results) {
-          if (r.status === "fulfilled" && !visited.has(r.value)) {
-            visited.add(r.value);
-            level2.push(r.value);
+        const stargateResults = await Promise.allSettled(stargateJobs);
+
+        // Collect new (unseen) neighbor system IDs, deduplicated.
+        const newNeighbors = new Set<number>();
+        for (const r of stargateResults) {
+          if (r.status === "fulfilled" && !distMap.has(r.value)) {
+            newNeighbors.add(r.value);
           }
         }
 
-        const l2Infos = await Promise.allSettled(
-          level2.slice(0, 15).map(async (sysId) => ({
-            systemId: sysId,
-            jumps: 2,
+        // Apply per-level cap to keep ESI traffic bounded.
+        const cap = levelCap[depth] ?? LEVEL3_CAP;
+        const newNeighborList = [...newNeighbors].slice(0, cap);
+
+        // Record distances before any async work so duplicates across
+        // concurrent paths all land at the same depth.
+        for (const sysId of newNeighborList) {
+          distMap.set(sysId, depth);
+        }
+
+        // Fetch system info for the new neighbours in parallel.
+        const infoResults = await Promise.allSettled(
+          newNeighborList.map(async (sysId) => ({
+            sysId,
             info: await getSystemInfo(sysId),
           }))
         );
 
-        for (const r of l2Infos) {
+        const nextFrontier: number[] = [];
+        for (const r of infoResults) {
           if (r.status !== "fulfilled") continue;
-          const { systemId, jumps, info } = r.value;
-          const types = [...new Set(info.planets.map((p) => p.planetType))];
-          if (missing.some((t) => types.includes(t))) {
-            suggestions.push({ systemId, systemName: info.name, planetTypes: types, jumps });
+          const { sysId, info } = r.value;
+          infoCache.set(sysId, info);
+          nextFrontier.push(sysId);
+
+          const planetTypes = [...new Set(info.planets.map((p) => p.planetType))];
+          if (missing.some((t) => planetTypes.includes(t))) {
+            suggestions.push({
+              systemId: sysId,
+              systemName: info.name,
+              planetTypes,
+              jumps: depth,
+            });
           }
         }
+
+        frontier = nextFrontier;
       }
+
+      // Sort by jump distance ascending, then systemId for determinism.
+      // Cap the result list at 10 suggestions.
+      suggestions.sort((a, b) => a.jumps - b.jumps || a.systemId - b.systemId);
+      suggestions.splice(10);
     }
 
     return {
