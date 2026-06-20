@@ -240,7 +240,7 @@ export function PlannerDetail() {
     );
   };
 
-  const handleGeneratePiPlan = () => {
+  const doGeneratePiPlan = useCallback(() => {
     generatePiPlan.mutate(
       { id: project!.id, data: { cycleDuration } },
       {
@@ -255,7 +255,43 @@ export function PlannerDetail() {
         },
       }
     );
-  };
+  }, [generatePiPlan, project, cycleDuration, queryClient, id, toast]);
+
+  const handleGeneratePiPlan = useCallback(() => {
+    if (!project) return;
+    if (isDirty) {
+      // Auto-save BOM first so the server uses the latest PI node assignments.
+      updateProject.mutate(
+        {
+          id: project.id,
+          data: {
+            data: {
+              bomNodes: currentBom,
+              notes: project.data?.notes ?? "",
+              inventorySynced: project.data?.inventorySynced ?? false,
+            },
+          },
+        },
+        {
+          onSuccess: () => {
+            setIsDirty(false);
+            queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(id) });
+            toast({ title: "BOM saved — generating PI plan…" });
+            doGeneratePiPlan();
+          },
+          onError: () => {
+            toast({
+              title: "Could not save BOM before generating plan",
+              description: "Please save the project manually and try again.",
+              variant: "destructive",
+            });
+          },
+        }
+      );
+    } else {
+      doGeneratePiPlan();
+    }
+  }, [project, isDirty, currentBom, updateProject, queryClient, id, toast, doGeneratePiPlan]);
 
   const handleNodeChange = useCallback((typeId: number, updated: BomNode) => {
     setBomNodes((prev) => {

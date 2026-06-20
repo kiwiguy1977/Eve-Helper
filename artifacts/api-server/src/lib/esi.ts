@@ -438,6 +438,42 @@ export async function getCharacterOnline(characterId: number) {
   }>(`/characters/${characterId}/online/`, token);
 }
 
+// Module-level caches so planet lookups are only done once per process.
+// planetId → PI type string ("temperate", "ice", …)
+const _planetTypeCache = new Map<number, string>();
+// ESI typeId → PI type string (populated lazily; at most 8-9 unique type IDs)
+const _typeIdPiNameCache = new Map<number, string>();
+
+/**
+ * Resolves the PI planet-type string for a given planet ID.
+ *
+ * ESI /universe/systems/{id}/ does NOT return planet_type — only planet_id.
+ * We must fetch /universe/planets/{planetId}/ to obtain type_id, then map
+ * that typeId to a canonical PI type string via the type's display name.
+ * Both lookups are aggressively cached to minimise repeat ESI round-trips.
+ */
+async function _resolvePlanetPiType(planetId: number): Promise<string> {
+  if (_planetTypeCache.has(planetId)) return _planetTypeCache.get(planetId)!;
+  try {
+    const planet = await esiGet<{ type_id: number }>(`/universe/planets/${planetId}/`);
+    const typeId = planet.type_id;
+    let piType: string;
+    if (_typeIdPiNameCache.has(typeId)) {
+      piType = _typeIdPiNameCache.get(typeId)!;
+    } else {
+      // Fetch once per unique typeId — at most 8 calls total (one per PI planet type).
+      const typeData = await esiGet<{ name: string }>(`/universe/types/${typeId}/`);
+      // "Temperate Planet" → "temperate", "Ice Planet" → "ice", etc.
+      piType = typeData.name.toLowerCase().replace(/ planet$/, "").trim();
+      _typeIdPiNameCache.set(typeId, piType);
+    }
+    _planetTypeCache.set(planetId, piType);
+    return piType;
+  } catch {
+    return "unknown";
+  }
+}
+
 export async function getSystemInfo(systemId: number): Promise<{
   name: string;
   planets: Array<{ planetId: number; planetType: string }>;
@@ -445,14 +481,21 @@ export async function getSystemInfo(systemId: number): Promise<{
 }> {
   const info = await esiGet<{
     name: string;
-    planets?: Array<{ planet_id: number; planet_type?: string }>;
+    planets?: Array<{ planet_id: number }>;
     stargates?: number[];
   }>(`/universe/systems/${systemId}/`);
+
+  const planetIds = (info.planets ?? []).map((p) => p.planet_id);
+  const typeResults = await Promise.allSettled(
+    planetIds.map((pid) => _resolvePlanetPiType(pid))
+  );
+
   return {
     name: info.name,
-    planets: (info.planets ?? []).map((p) => ({
-      planetId: p.planet_id,
-      planetType: p.planet_type ?? "unknown",
+    planets: planetIds.map((planetId, i) => ({
+      planetId,
+      planetType:
+        typeResults[i].status === "fulfilled" ? typeResults[i].value : "unknown",
     })),
     stargateIds: info.stargates ?? [],
   };
