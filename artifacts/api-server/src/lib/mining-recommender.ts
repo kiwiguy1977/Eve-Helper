@@ -143,12 +143,23 @@ export async function recommendSystems(
     }
   }
 
-  results.sort((a, b) => {
-    const covA = a.coveredMinerals.length;
-    const covB = b.coveredMinerals.length;
-    if (covB !== covA) return covB - covA;
-    return a.jumps - b.jumps;
-  });
+  const totalMinerals = minerals.length;
+
+  // Composite score: coverage fraction (primary), total yield/hr for needed minerals (secondary),
+  // security status preference (safer = higher score, tertiary), inverse jumps (quaternary).
+  function systemScore(sys: SystemRecommendation): number {
+    const coverageFraction = sys.coveredMinerals.length / totalMinerals;
+    const totalYieldPerHour = sys.ores.reduce((sum, o) => sum + o.mineralPerHour, 0);
+    // Use log scale for yield so a 10x difference doesn't dwarf coverage
+    const yieldScore = Math.log10(totalYieldPerHour + 1);
+    // Higher sec = safer = preferred for casual miners; range ~0.5–1.0 for highsec, scaled 0-1
+    const secScore = Math.max(0, Math.min(1, sys.secStatus));
+    // Fewer jumps = better; 1 jump scores 1.0, 5 jumps scores 0.2
+    const distanceScore = 1 / Math.max(1, sys.jumps);
+    return coverageFraction * 40 + yieldScore * 5 + secScore * 3 + distanceScore * 2;
+  }
+
+  results.sort((a, b) => systemScore(b) - systemScore(a));
 
   logger.info({ fromSystemId, resultsCount: results.length }, "Mining recommendation complete");
   return results.slice(0, 15);

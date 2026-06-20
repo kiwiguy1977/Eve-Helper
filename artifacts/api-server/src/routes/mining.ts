@@ -185,7 +185,16 @@ router.patch("/mining/assignments/:id", requireAuth, async (req, res) => {
     const projectId = existing.projectId;
 
     if (isCompletingNow && projectId) {
-      const quantityMined = body.quantityDone ?? existing.quantityDone ?? existing.quantityTarget;
+      // If no explicit quantityDone provided (or it's 0), assume the full target was mined.
+      // Prefer body.quantityDone if provided and > 0, else existing.quantityDone if > 0, else target.
+      const quantityMined =
+        (body.quantityDone !== undefined && body.quantityDone > 0)
+          ? body.quantityDone
+          : (existing.quantityDone && existing.quantityDone > 0)
+          ? existing.quantityDone
+          : existing.quantityTarget;
+      // Persist quantityDone = quantityMined in the saved record if not already set
+      if (!updates.quantityDone) updates.quantityDone = quantityMined;
       if (quantityMined > 0) {
         const [project] = await db
           .select()
