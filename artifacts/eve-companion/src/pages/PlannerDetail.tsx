@@ -1,9 +1,10 @@
 import { useState, useCallback } from "react";
 import { Link, useParams, useLocation } from "wouter";
-import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, useGeneratePlannedJobs, getGetProjectQueryKey, useGeneratePiPlan, useGetPiPlan, getGetPiPlanQueryKey } from "@workspace/api-client-react";
+import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, useGeneratePlannedJobs, getGetProjectQueryKey, useGeneratePiPlan, useGetPiPlan, getGetPiPlanQueryKey, useListMiningAssignments, useUpdateMiningAssignment, useDeleteMiningAssignment, getListMiningAssignmentsQueryKey } from "@workspace/api-client-react";
 import type { PiPlan } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings, Zap, PackageCheck, Globe, AlertTriangle, X, ArrowRight, Pickaxe } from "lucide-react";
+import { AssignmentRow } from "./Mining";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -244,6 +245,33 @@ export function PlannerDetail() {
   const [piPlanOpen, setPiPlanOpen] = useState(false);
   const [cycleDuration, setCycleDuration] = useState<1 | 3 | 5 | 7 | 14>(3);
   const [activePiPlan, setActivePiPlan] = useState<PiPlan | null>(null);
+  const [activeTab, setActiveTab] = useState<"bom" | "mining">("bom");
+
+  const { data: miningAssignments = [], refetch: refetchMiningAssignments } = useListMiningAssignments(
+    { projectId: id },
+    { query: { queryKey: getListMiningAssignmentsQueryKey({ projectId: id }), enabled: activeTab === "mining" } }
+  );
+  const updateMiningAssignment = useUpdateMiningAssignment();
+  const deleteMiningAssignment = useDeleteMiningAssignment();
+
+  const handleMiningUpdate = useCallback(
+    async (asgId: string, status: string, quantityDone?: number) => {
+      await updateMiningAssignment.mutateAsync({ id: asgId, data: { status: status as "planned" | "active" | "complete", quantityDone } });
+      await refetchMiningAssignments();
+      if (status === "complete") {
+        queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(id) });
+      }
+    },
+    [updateMiningAssignment, refetchMiningAssignments, queryClient, id]
+  );
+
+  const handleMiningDelete = useCallback(
+    async (asgId: string) => {
+      await deleteMiningAssignment.mutateAsync({ id: asgId });
+      await refetchMiningAssignments();
+    },
+    [deleteMiningAssignment, refetchMiningAssignments]
+  );
 
   const currentBom = bomNodes ?? (project?.data?.bomNodes as BomNode[] | undefined) ?? [];
   const characters = characterList as Array<{ characterId: number; characterName: string }>;
@@ -567,43 +595,153 @@ export function PlannerDetail() {
         )}
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 text-xs text-muted-foreground px-1">
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-muted-foreground/40 inline-block" />available/needed</span>
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-orange-400 inline-block" />shortage</span>
-        <span className="ml-auto text-xs opacity-60">
-          {isExpandingMaterials && <RefreshCw className="h-3 w-3 animate-spin inline mr-1" />}
-          Click "Manufacture" nodes to expand sub-materials
-        </span>
+      {/* Tabs */}
+      <div className="flex items-center gap-1 border-b border-border">
+        <button
+          onClick={() => setActiveTab("bom")}
+          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
+            activeTab === "bom"
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Bill of Materials
+        </button>
+        <button
+          onClick={() => setActiveTab("mining")}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
+            activeTab === "mining"
+              ? "border-primary text-foreground"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Pickaxe className="h-3.5 w-3.5" />
+          Mining
+          {miningAssignments.filter((a) => a.status !== "complete").length > 0 && (
+            <Badge variant="outline" className="text-xs h-4 px-1">
+              {miningAssignments.filter((a) => a.status !== "complete").length}
+            </Badge>
+          )}
+        </button>
       </div>
 
-      {/* BOM Tree */}
-      <div className="border border-border rounded-lg bg-card overflow-hidden">
-        <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-muted/30 text-xs text-muted-foreground font-medium">
-          <span className="flex-1">Material</span>
-          <span className="w-24 text-right">In Stock/Need</span>
-          <span className="w-28">Decision</span>
-          {characters.length > 0 && <span className="w-32">Character</span>}
-        </div>
-        <div className="divide-y divide-border/40">
-          {currentBom.length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-              No blueprint data found for this item.
+      {activeTab === "bom" && (
+        <>
+          {/* Legend */}
+          <div className="flex items-center gap-4 text-xs text-muted-foreground px-1">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-muted-foreground/40 inline-block" />available/needed</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-orange-400 inline-block" />shortage</span>
+            <span className="ml-auto text-xs opacity-60">
+              {isExpandingMaterials && <RefreshCw className="h-3 w-3 animate-spin inline mr-1" />}
+              Click "Manufacture" nodes to expand sub-materials
+            </span>
+          </div>
+
+          {/* BOM Tree */}
+          <div className="border border-border rounded-lg bg-card overflow-hidden">
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-muted/30 text-xs text-muted-foreground font-medium">
+              <span className="flex-1">Material</span>
+              <span className="w-24 text-right">In Stock/Need</span>
+              <span className="w-28">Decision</span>
+              {characters.length > 0 && <span className="w-32">Character</span>}
+            </div>
+            <div className="divide-y divide-border/40">
+              {currentBom.length === 0 ? (
+                <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  No blueprint data found for this item.
+                </div>
+              ) : (
+                currentBom.map((node, i) => (
+                  <BomRow
+                    key={`${node.typeId}-${i}`}
+                    node={node}
+                    depth={0}
+                    characters={characters}
+                    onChange={(updated) => handleNodeChange(node.typeId, updated)}
+                    onExpand={handleExpand}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {activeTab === "mining" && (
+        <div className="space-y-4">
+          {miningAssignments.length === 0 ? (
+            <div className="border border-dashed border-border rounded-lg p-10 text-center space-y-3">
+              <Pickaxe className="h-8 w-8 text-muted-foreground/40 mx-auto" />
+              <p className="text-sm text-muted-foreground">No mining assignments for this project yet.</p>
+              {hasBuyMinerals && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 border-yellow-500/40 text-yellow-400 hover:bg-yellow-500/10"
+                  onClick={() => {
+                    const mineralsParam = buyMineralDeficits
+                      .map((m) => `${m.typeId}:${m.deficit}`)
+                      .join(",");
+                    setLocation(`/mining?minerals=${encodeURIComponent(mineralsParam)}&projectId=${project!.id}`);
+                  }}
+                >
+                  <Pickaxe className="h-3.5 w-3.5" /> Open Mining Planner
+                </Button>
+              )}
             </div>
           ) : (
-            currentBom.map((node, i) => (
-              <BomRow
-                key={`${node.typeId}-${i}`}
-                node={node}
-                depth={0}
-                characters={characters}
-                onChange={(updated) => handleNodeChange(node.typeId, updated)}
-                onExpand={handleExpand}
-              />
-            ))
+            (() => {
+              const active = miningAssignments.filter((a) => a.status !== "complete");
+              const completed = miningAssignments.filter((a) => a.status === "complete");
+              return (
+                <div className="space-y-3">
+                  {active.map((a) => (
+                    <AssignmentRow
+                      key={a.id}
+                      assignment={a}
+                      onUpdate={handleMiningUpdate}
+                      onDelete={handleMiningDelete}
+                    />
+                  ))}
+                  {completed.length > 0 && (
+                    <details>
+                      <summary className="text-sm text-muted-foreground cursor-pointer hover:text-foreground">
+                        {completed.length} completed assignment{completed.length !== 1 ? "s" : ""}
+                      </summary>
+                      <div className="mt-2 space-y-2 opacity-60">
+                        {completed.map((a) => (
+                          <AssignmentRow
+                            key={a.id}
+                            assignment={a}
+                            onUpdate={handleMiningUpdate}
+                            onDelete={handleMiningDelete}
+                          />
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  <div className="pt-2 flex">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 border-yellow-500/40 text-yellow-400 hover:bg-yellow-500/10"
+                      onClick={() => {
+                        const mineralsParam = buyMineralDeficits
+                          .map((m) => `${m.typeId}:${m.deficit}`)
+                          .join(",");
+                        const base = `/mining?projectId=${project!.id}`;
+                        setLocation(mineralsParam ? `${base}&minerals=${encodeURIComponent(mineralsParam)}` : base);
+                      }}
+                    >
+                      <Pickaxe className="h-3.5 w-3.5" /> Add More in Mining Planner
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()
           )}
         </div>
-      </div>
+      )}
 
       <GenerateJobsDialog
         open={generateDialogOpen}

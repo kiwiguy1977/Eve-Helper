@@ -11,6 +11,7 @@ import {
   useDeleteMiningAssignment,
   useGetSettings,
   useListCharacters,
+  useListProjects,
   getGetMiningRecommendationsQueryKey,
   getGetProjectQueryKey,
 } from "@workspace/api-client-react";
@@ -174,7 +175,7 @@ function SystemCard({
   );
 }
 
-function CompleteDialog({
+export function CompleteDialog({
   assignment,
   onConfirm,
   onCancel,
@@ -242,7 +243,7 @@ function CompleteDialog({
   );
 }
 
-function AssignmentRow({
+export function AssignmentRow({
   assignment,
   onUpdate,
   onDelete,
@@ -614,8 +615,30 @@ export function Mining() {
     [deleteAssignment, refetchAssignments]
   );
 
+  const { data: projects = [] } = useListProjects();
+
+  const projectNameMap = new Map<string, string>(projects.map((p) => [p.id, p.name]));
+
   const activeAssignments = assignments.filter((a) => a.status !== "complete");
   const completedAssignments = assignments.filter((a) => a.status === "complete");
+
+  const groupedActive: Map<string | null, MiningAssignment[]> = new Map();
+  for (const a of activeAssignments) {
+    const key = a.projectId ?? null;
+    const group = groupedActive.get(key) ?? [];
+    group.push(a);
+    groupedActive.set(key, group);
+  }
+
+  const groupedCompleted: Map<string | null, MiningAssignment[]> = new Map();
+  for (const a of completedAssignments) {
+    const key = a.projectId ?? null;
+    const group = groupedCompleted.get(key) ?? [];
+    group.push(a);
+    groupedCompleted.set(key, group);
+  }
+
+  const allProjectKeys = [...new Set([...groupedActive.keys(), ...groupedCompleted.keys()])];
 
   return (
     <div className="space-y-8">
@@ -752,7 +775,7 @@ export function Mining() {
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         <h2 className="text-lg font-semibold text-foreground">
           Mining Queue
           {activeAssignments.length > 0 && (
@@ -760,39 +783,65 @@ export function Mining() {
           )}
         </h2>
 
-        {activeAssignments.length === 0 ? (
+        {allProjectKeys.length === 0 ? (
           <div className="border border-dashed border-border rounded-lg p-8 text-center text-muted-foreground text-sm">
             No active mining assignments. Use the system recommendations above to create one.
           </div>
         ) : (
-          <div className="space-y-2">
-            {activeAssignments.map((a) => (
-              <AssignmentRow
-                key={a.id}
-                assignment={a}
-                onUpdate={handleUpdate}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-        )}
+          allProjectKeys.map((pid) => {
+            const active = groupedActive.get(pid) ?? [];
+            const completed = groupedCompleted.get(pid) ?? [];
+            const projectName = pid ? (projectNameMap.get(pid) ?? "Unknown Project") : null;
+            return (
+              <div key={pid ?? "__unlinked"} className="space-y-2">
+                <div className="flex items-center gap-2">
+                  {projectName ? (
+                    <>
+                      <Pickaxe className="h-3.5 w-3.5 text-primary/60" />
+                      <span className="text-sm font-medium text-foreground">{projectName}</span>
+                      <Badge variant="outline" className="text-xs border-primary/30 text-primary/70">project</Badge>
+                    </>
+                  ) : (
+                    <span className="text-sm font-medium text-muted-foreground">Unlinked Assignments</span>
+                  )}
+                  {active.length > 0 && (
+                    <Badge variant="outline" className="text-xs">{active.length}</Badge>
+                  )}
+                </div>
 
-        {completedAssignments.length > 0 && (
-          <details className="mt-4">
-            <summary className="text-sm text-muted-foreground cursor-pointer hover:text-foreground">
-              {completedAssignments.length} completed assignment{completedAssignments.length !== 1 ? "s" : ""}
-            </summary>
-            <div className="mt-2 space-y-2 opacity-60">
-              {completedAssignments.map((a) => (
-                <AssignmentRow
-                  key={a.id}
-                  assignment={a}
-                  onUpdate={handleUpdate}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </div>
-          </details>
+                {active.length > 0 && (
+                  <div className="space-y-2">
+                    {active.map((a) => (
+                      <AssignmentRow
+                        key={a.id}
+                        assignment={a}
+                        onUpdate={handleUpdate}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {completed.length > 0 && (
+                  <details>
+                    <summary className="text-sm text-muted-foreground cursor-pointer hover:text-foreground">
+                      {completed.length} completed assignment{completed.length !== 1 ? "s" : ""}
+                    </summary>
+                    <div className="mt-2 space-y-2 opacity-60">
+                      {completed.map((a) => (
+                        <AssignmentRow
+                          key={a.id}
+                          assignment={a}
+                          onUpdate={handleUpdate}
+                          onDelete={handleDelete}
+                        />
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
     </div>
