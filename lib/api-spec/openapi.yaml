@@ -1324,7 +1324,7 @@ components:
 
     PiTargetProduct:
       type: object
-      required: [typeId, typeName, quantity, tier, outputPerCycle, cyclesNeeded]
+      required: [typeId, typeName, quantity, tier, outputPerCycle, cyclesNeeded, coveragePercent]
       properties:
         typeId:
           type: integer
@@ -1338,6 +1338,9 @@ components:
           type: integer
         cyclesNeeded:
           type: integer
+        coveragePercent:
+          type: integer
+          description: Per-cycle output as a percentage of total quantity needed (0-100)
 
     PiPlanetAssignment:
       type: object
@@ -1413,7 +1416,7 @@ components:
 
     PiNearbySystem:
       type: object
-      required: [systemId, systemName, planetTypes]
+      required: [systemId, systemName, planetTypes, jumps]
       properties:
         systemId:
           type: integer
@@ -1423,6 +1426,9 @@ components:
           type: array
           items:
             type: string
+        jumps:
+          type: integer
+          description: Number of jumps from home system
 
     PiSystemCheck:
       type: object

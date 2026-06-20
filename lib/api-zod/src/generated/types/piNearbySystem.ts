@@ -10,4 +10,6 @@ export interface PiNearbySystem {
   systemId: number;
   systemName: string;
   planetTypes: string[];
+  /** Number of jumps from home system */
+  jumps: number;
 }

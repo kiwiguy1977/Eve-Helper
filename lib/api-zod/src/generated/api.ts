@@ -480,7 +480,8 @@ export const GetProjectResponse = zod.object({
   "quantity": zod.number(),
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
-  "cyclesNeeded": zod.number()
+  "cyclesNeeded": zod.number(),
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -523,7 +524,8 @@ export const GetProjectResponse = zod.object({
   "nearbySystemSuggestions": zod.array(zod.object({
   "systemId": zod.number(),
   "systemName": zod.string(),
-  "planetTypes": zod.array(zod.string())
+  "planetTypes": zod.array(zod.string()),
+  "jumps": zod.number().describe('Number of jumps from home system')
 }))
 })
 }),zod.null()]).optional()
@@ -568,7 +570,8 @@ export const UpdateProjectBody = zod.object({
   "quantity": zod.number(),
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
-  "cyclesNeeded": zod.number()
+  "cyclesNeeded": zod.number(),
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -611,7 +614,8 @@ export const UpdateProjectBody = zod.object({
   "nearbySystemSuggestions": zod.array(zod.object({
   "systemId": zod.number(),
   "systemName": zod.string(),
-  "planetTypes": zod.array(zod.string())
+  "planetTypes": zod.array(zod.string()),
+  "jumps": zod.number().describe('Number of jumps from home system')
 }))
 })
 }),zod.null()]).optional()
@@ -648,7 +652,8 @@ export const UpdateProjectResponse = zod.object({
   "quantity": zod.number(),
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
-  "cyclesNeeded": zod.number()
+  "cyclesNeeded": zod.number(),
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -691,7 +696,8 @@ export const UpdateProjectResponse = zod.object({
   "nearbySystemSuggestions": zod.array(zod.object({
   "systemId": zod.number(),
   "systemName": zod.string(),
-  "planetTypes": zod.array(zod.string())
+  "planetTypes": zod.array(zod.string()),
+  "jumps": zod.number().describe('Number of jumps from home system')
 }))
 })
 }),zod.null()]).optional()
@@ -735,7 +741,8 @@ export const GeneratePiPlanResponse = zod.object({
   "quantity": zod.number(),
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
-  "cyclesNeeded": zod.number()
+  "cyclesNeeded": zod.number(),
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -778,7 +785,8 @@ export const GeneratePiPlanResponse = zod.object({
   "nearbySystemSuggestions": zod.array(zod.object({
   "systemId": zod.number(),
   "systemName": zod.string(),
-  "planetTypes": zod.array(zod.string())
+  "planetTypes": zod.array(zod.string()),
+  "jumps": zod.number().describe('Number of jumps from home system')
 }))
 })
 })
@@ -800,7 +808,8 @@ export const GetPiPlanResponse = zod.union([zod.object({
   "quantity": zod.number(),
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
-  "cyclesNeeded": zod.number()
+  "cyclesNeeded": zod.number(),
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -843,7 +852,8 @@ export const GetPiPlanResponse = zod.union([zod.object({
   "nearbySystemSuggestions": zod.array(zod.object({
   "systemId": zod.number(),
   "systemName": zod.string(),
-  "planetTypes": zod.array(zod.string())
+  "planetTypes": zod.array(zod.string()),
+  "jumps": zod.number().describe('Number of jumps from home system')
 }))
 })
 }),zod.null()])

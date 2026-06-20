@@ -237,6 +237,8 @@ export interface PiTargetProduct {
   tier: number;
   outputPerCycle: number;
   cyclesNeeded: number;
+  /** Per-cycle output as a percentage of total quantity needed (0-100) */
+  coveragePercent: number;
 }
 
 export type PiPlanetAssignmentRole = typeof PiPlanetAssignmentRole[keyof typeof PiPlanetAssignmentRole];
@@ -301,6 +303,8 @@ export interface PiNearbySystem {
   systemId: number;
   systemName: string;
   planetTypes: string[];
+  /** Number of jumps from home system */
+  jumps: number;
 }
 
 export interface PiSystemCheck {

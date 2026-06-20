@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 
 interface BomNode {
@@ -688,21 +689,43 @@ function PiPlanDrawer({
               {/* Target Products */}
               <section>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Target Products</h3>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   {plan.targetProducts.map((p) => (
-                    <div key={p.typeId} className="flex items-center gap-2 text-xs px-3 py-2 rounded bg-card border border-border">
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-green-900/30 text-green-400 border border-green-500/20">
-                        P{p.tier}
-                      </span>
-                      <span className="flex-1 font-medium text-foreground">{p.typeName}</span>
-                      <span className="text-muted-foreground">Need: {formatQty(p.quantity)}</span>
-                      <span className="text-border mx-1">·</span>
-                      <span className="text-green-400">{formatQty(p.outputPerCycle)}/cycle</span>
-                      {p.cyclesNeeded > 1 && (
-                        <Badge variant="outline" className="text-[10px] text-yellow-400 border-yellow-400/30">
-                          {p.cyclesNeeded} cycles
-                        </Badge>
-                      )}
+                    <div key={p.typeId} className="rounded bg-card border border-border px-3 py-2 space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-green-900/30 text-green-400 border border-green-500/20">
+                          P{p.tier}
+                        </span>
+                        <span className="flex-1 font-medium text-foreground">{p.typeName}</span>
+                        <span className="text-muted-foreground">
+                          {formatQty(p.outputPerCycle)}<span className="opacity-50">/cycle</span>
+                        </span>
+                        <span className="text-border">·</span>
+                        <span className="text-muted-foreground">Need: {formatQty(p.quantity)}</span>
+                        {p.cyclesNeeded > 1 && (
+                          <Badge variant="outline" className="text-[10px] text-yellow-400 border-yellow-400/30">
+                            {p.cyclesNeeded} cycles
+                          </Badge>
+                        )}
+                      </div>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="space-y-0.5">
+                            <Progress
+                              value={p.coveragePercent}
+                              className="h-1.5"
+                            />
+                            <div className="flex justify-between text-[10px] text-muted-foreground/60">
+                              <span>{p.coveragePercent}% per-cycle coverage</span>
+                              {p.cyclesNeeded > 1 && <span>{p.cyclesNeeded} cycles to fill</span>}
+                              {p.cyclesNeeded === 1 && <span className="text-green-400">Single cycle fills need</span>}
+                            </div>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {formatQty(p.outputPerCycle)} produced vs {formatQty(p.quantity)} needed ({p.coveragePercent}% per cycle)
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                   ))}
                 </div>
@@ -743,6 +766,9 @@ function PiPlanDrawer({
                           <div key={i} className="flex items-center gap-2 pl-2">
                             <ArrowRight className="h-3 w-3 text-muted-foreground" />
                             <span className="text-foreground font-medium">{s.systemName}</span>
+                            <span className="text-[10px] text-muted-foreground/60">
+                              {s.jumps} jump{s.jumps !== 1 ? "s" : ""}
+                            </span>
                             <div className="flex gap-1">
                               {s.planetTypes.filter((t) => plan.systemCheck.missingPlanetTypes.includes(t)).map((t) => (
                                 <span key={t} className={`px-1 py-0.5 rounded text-white text-[10px] capitalize ${planetColors[t] ?? "bg-muted"}`}>{t}</span>

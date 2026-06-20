@@ -8,6 +8,7 @@ export interface PiRequiredProduct {
   tier: number;
   outputPerCycle: number;
   cyclesNeeded: number;
+  coveragePercent: number;
 }
 
 export interface PiPlanetAssignment {
@@ -41,16 +42,19 @@ export interface PiTransfer {
   quantityPerCycle: number;
 }
 
+export interface PiNearbySystem {
+  systemId: number;
+  systemName: string;
+  planetTypes: string[];
+  jumps: number;
+}
+
 export interface PiSystemCheck {
   homeSystemId: number | null;
   homeSystemName: string | null;
   availablePlanetTypes: string[];
   missingPlanetTypes: string[];
-  nearbySystemSuggestions: Array<{
-    systemId: number;
-    systemName: string;
-    planetTypes: string[];
-  }>;
+  nearbySystemSuggestions: PiNearbySystem[];
 }
 
 export interface PiPlan {
@@ -249,6 +253,7 @@ export async function optimizePiPlan(
 
     const outputPerCycle = factoryOutputPerSchedulingCycle(schematic, cycleDuration);
     const cyclesNeeded = Math.max(1, Math.ceil(node.quantityNeeded / outputPerCycle));
+    const coveragePercent = Math.min(100, Math.round((outputPerCycle / node.quantityNeeded) * 100));
 
     targetProducts.push({
       typeId: node.typeId,
@@ -257,6 +262,7 @@ export async function optimizePiPlan(
       tier,
       outputPerCycle,
       cyclesNeeded,
+      coveragePercent,
     });
 
     const stages: StageNode[] = [];
@@ -279,8 +285,7 @@ export async function optimizePiPlan(
           const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
           const basicFactoriesNeeded = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
           const yieldPerHead = extractorYieldPerHead(cycleDuration);
-          const p0PerCycleNeeded = p0.qtyNeeded;
-          const extractorHeads = Math.max(1, Math.ceil(p0PerCycleNeeded / yieldPerHead));
+          const extractorHeads = Math.max(1, Math.ceil(p0.qtyNeeded / yieldPerHead));
           const totalPins = extractorHeads + basicFactoriesNeeded + 1;
           const planetTypes = P0_PLANET_TYPES[p0.typeId] ?? ["barren"];
           plan.planets.push({
@@ -322,28 +327,6 @@ export async function optimizePiPlan(
           outputTypeName: resolvedName(stage.typeId, `P2:${stage.typeId}`),
           outputPerCycle: Math.min(stage.qtyNeeded, perCycle * advancedFactories),
         });
-
-        for (const p1Input of stage.schematic!.inputs) {
-          const p1CharId = node.assignedCharacterId ?? charId;
-          const p1Plan = characterPlans.get(charId);
-          const existingP1Planet = p1Plan?.planets.find(
-            (pl) => pl.outputTypeId === p1Input.typeId
-          );
-          if (!existingP1Planet && p1CharId !== charId) {
-            const fromPlan = characters.find((c) => c.characterId === p1CharId);
-            if (fromPlan) {
-              transfers.push({
-                fromCharacterId: p1CharId,
-                fromCharacterName: fromPlan.characterName,
-                toCharacterId: charId,
-                toCharacterName: plan.characterName,
-                typeId: p1Input.typeId,
-                typeName: resolvedName(p1Input.typeId, `P1:${p1Input.typeId}`),
-                quantityPerCycle: stage.qtyNeeded,
-              });
-            }
-          }
-        }
       } else if (stage.tier === 3 || stage.tier === 4) {
         const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
         const highTechFactories = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
@@ -369,9 +352,51 @@ export async function optimizePiPlan(
     }
   }
 
+  // Post-pass: detect cross-character transfers.
+  // Build a map from outputTypeId -> which character produces it.
+  const planetOutputToChar = new Map<number, { charId: number; charName: string }>();
+  for (const charPlan of characterPlans.values()) {
+    for (const planet of charPlan.planets) {
+      // Last writer wins — if multiple chars produce the same type, use the last one.
+      // In practice each type should be produced by one character.
+      planetOutputToChar.set(planet.outputTypeId, {
+        charId: charPlan.characterId,
+        charName: charPlan.characterName,
+      });
+    }
+  }
+
+  // For every P2/P3/P4 processing planet, check if its schematic inputs
+  // are produced by a *different* character — if so, emit a transfer.
+  const transferKeys = new Set<string>();
+  for (const charPlan of characterPlans.values()) {
+    for (const planet of charPlan.planets) {
+      if (planet.advancedFactories === 0 && planet.highTechFactories === 0) continue;
+      const schematic = byOutputTypeId.get(planet.outputTypeId);
+      if (!schematic) continue;
+      for (const inp of schematic.inputs) {
+        const producer = planetOutputToChar.get(inp.typeId);
+        if (!producer || producer.charId === charPlan.characterId) continue;
+        const key = `${producer.charId}→${charPlan.characterId}:${inp.typeId}`;
+        if (transferKeys.has(key)) continue;
+        transferKeys.add(key);
+        const runsPerCycle = Math.ceil(planet.outputPerCycle / schematic.output.quantity);
+        transfers.push({
+          fromCharacterId: producer.charId,
+          fromCharacterName: producer.charName,
+          toCharacterId: charPlan.characterId,
+          toCharacterName: charPlan.characterName,
+          typeId: inp.typeId,
+          typeName: resolvedName(inp.typeId, `Type:${inp.typeId}`),
+          quantityPerCycle: inp.quantity * runsPerCycle,
+        });
+      }
+    }
+  }
+
   const neededPlanetTypes = new Set<string>();
-  for (const plan of characterPlans.values()) {
-    for (const planet of plan.planets) {
+  for (const charPlan of characterPlans.values()) {
+    for (const planet of charPlan.planets) {
       neededPlanetTypes.add(planet.planetType);
     }
   }
@@ -410,35 +435,83 @@ async function buildSystemCheck(
     const available = [...new Set(homeInfo.planets.map((p) => p.planetType))];
     const missing = neededTypes.filter((t) => !available.includes(t));
 
-    const suggestions: Array<{ systemId: number; systemName: string; planetTypes: string[] }> = [];
+    const suggestions: PiNearbySystem[] = [];
 
     if (missing.length > 0 && homeInfo.stargateIds.length > 0) {
-      const neighborSystemIds = await Promise.allSettled(
-        homeInfo.stargateIds.slice(0, 10).map((sgId) =>
+      // BFS up to 2 jumps from home system.
+      // Level 1: resolve all immediate neighbor system IDs.
+      const l1Ids = await Promise.allSettled(
+        homeInfo.stargateIds.slice(0, 12).map((sgId) =>
           getStargateDestinationSystem(sgId)
         )
       );
 
-      const uniqueNeighbors = new Set<number>();
-      for (const result of neighborSystemIds) {
-        if (result.status === "fulfilled") uniqueNeighbors.add(result.value);
+      const visited = new Set<number>([homeSystemId]);
+      const level1: number[] = [];
+      for (const r of l1Ids) {
+        if (r.status === "fulfilled" && !visited.has(r.value)) {
+          visited.add(r.value);
+          level1.push(r.value);
+        }
       }
 
-      const neighborInfos = await Promise.allSettled(
-        [...uniqueNeighbors].map((sysId) => getSystemInfo(sysId))
+      // Level 1: fetch system infos in parallel.
+      const l1Infos = await Promise.allSettled(
+        level1.map(async (sysId) => ({
+          systemId: sysId,
+          jumps: 1,
+          info: await getSystemInfo(sysId),
+        }))
       );
 
-      for (const result of neighborInfos) {
-        if (result.status !== "fulfilled") continue;
-        const info = result.value;
-        const neighborTypes = [...new Set(info.planets.map((p) => p.planetType))];
-        const hasMissing = missing.some((t) => neighborTypes.includes(t));
-        if (hasMissing) {
-          suggestions.push({
-            systemId: 0,
-            systemName: info.name,
-            planetTypes: neighborTypes,
-          });
+      const level2Candidates: Array<{ systemId: number; stargateIds: number[] }> = [];
+
+      for (const r of l1Infos) {
+        if (r.status !== "fulfilled") continue;
+        const { systemId, jumps, info } = r.value;
+        const types = [...new Set(info.planets.map((p) => p.planetType))];
+        if (missing.some((t) => types.includes(t))) {
+          suggestions.push({ systemId, systemName: info.name, planetTypes: types, jumps });
+        }
+        // Collect for level-2 expansion (limit to avoid excessive requests).
+        if (suggestions.length < 5 && info.stargateIds.length > 0) {
+          level2Candidates.push({ systemId, stargateIds: info.stargateIds });
+        }
+      }
+
+      // Level 2: if we still want more suggestions, expand one further hop.
+      if (suggestions.length < 3 && level2Candidates.length > 0) {
+        const l2Promises: Promise<number>[] = [];
+        for (const cand of level2Candidates.slice(0, 4)) {
+          for (const sgId of cand.stargateIds.slice(0, 5)) {
+            l2Promises.push(getStargateDestinationSystem(sgId));
+          }
+        }
+
+        const l2Results = await Promise.allSettled(l2Promises);
+        const level2: number[] = [];
+        for (const r of l2Results) {
+          if (r.status === "fulfilled" && !visited.has(r.value)) {
+            visited.add(r.value);
+            level2.push(r.value);
+          }
+        }
+
+        const l2Infos = await Promise.allSettled(
+          level2.slice(0, 15).map(async (sysId) => ({
+            systemId: sysId,
+            jumps: 2,
+            info: await getSystemInfo(sysId),
+          }))
+        );
+
+        for (const r of l2Infos) {
+          if (r.status !== "fulfilled") continue;
+          const { systemId, jumps, info } = r.value;
+          const types = [...new Set(info.planets.map((p) => p.planetType))];
+          if (missing.some((t) => types.includes(t))) {
+            suggestions.push({ systemId, systemName: info.name, planetTypes: types, jumps });
+          }
         }
       }
     }

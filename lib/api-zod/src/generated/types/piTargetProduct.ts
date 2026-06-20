@@ -13,4 +13,6 @@ export interface PiTargetProduct {
   tier: number;
   outputPerCycle: number;
   cyclesNeeded: number;
+  /** Per-cycle output as a percentage of total quantity needed (0-100) */
+  coveragePercent: number;
 }
