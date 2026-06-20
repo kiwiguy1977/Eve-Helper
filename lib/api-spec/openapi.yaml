@@ -591,6 +591,128 @@ paths:
               schema:
                 $ref: "#/components/schemas/DashboardOverview"
 
+  /characters/{characterId}/implants:
+    get:
+      operationId: getCharacterImplants
+      tags: [characters]
+      summary: Get active implants for a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Active implants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CharacterImplant"
+
+  /characters/{characterId}/clones:
+    get:
+      operationId: getCharacterClones
+      tags: [characters]
+      summary: Get jump clones for a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Clone data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CharacterClones"
+
+  /characters/{characterId}/loyalty:
+    get:
+      operationId: getCharacterLoyalty
+      tags: [characters]
+      summary: Get loyalty point balances for a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Loyalty points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LoyaltyEntry"
+
+  /characters/{characterId}/standings:
+    get:
+      operationId: getCharacterStandings
+      tags: [characters]
+      summary: Get faction and NPC standings for a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Standings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Standing"
+
+  /characters/{characterId}/online:
+    get:
+      operationId: getCharacterOnline
+      tags: [characters]
+      summary: Get online status for a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Online status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CharacterOnline"
+
+  /characters/{characterId}/wallet/journal:
+    get:
+      operationId: getWalletJournal
+      tags: [trade]
+      summary: Get wallet journal entries for a character
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Journal entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalletJournalEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -636,6 +758,8 @@ components:
           type: string
         securityStatus:
           type: number
+        needsReauth:
+          type: boolean
 
     CharacterDetail:
       type: object
@@ -661,6 +785,8 @@ components:
           type: integer
         piColonies:
           type: integer
+        needsReauth:
+          type: boolean
 
     SkillSummary:
       type: object
@@ -1032,3 +1158,106 @@ components:
           type: integer
         totalColonies:
           type: integer
+
+    CharacterImplant:
+      type: object
+      required: [typeId, typeName]
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+
+    JumpClone:
+      type: object
+      required: [jumpCloneId, locationId, implants]
+      properties:
+        jumpCloneId:
+          type: integer
+        locationId:
+          type: integer
+        name:
+          type: ["string", "null"]
+        implants:
+          type: array
+          items:
+            $ref: "#/components/schemas/CharacterImplant"
+
+    CharacterClones:
+      type: object
+      required: [jumpClones]
+      properties:
+        homeLocationId:
+          type: ["integer", "null"]
+        jumpClones:
+          type: array
+          items:
+            $ref: "#/components/schemas/JumpClone"
+        lastCloneJumpDate:
+          type: ["string", "null"]
+
+    LoyaltyEntry:
+      type: object
+      required: [corporationId, corporationName, loyaltyPoints]
+      properties:
+        corporationId:
+          type: integer
+        corporationName:
+          type: string
+        loyaltyPoints:
+          type: integer
+
+    Standing:
+      type: object
+      required: [fromId, fromType, fromName, standing]
+      properties:
+        fromId:
+          type: integer
+        fromType:
+          type: string
+        fromName:
+          type: string
+        standing:
+          type: number
+
+    CharacterOnline:
+      type: object
+      required: [online, logins]
+      properties:
+        online:
+          type: boolean
+        lastLogin:
+          type: ["string", "null"]
+        lastLogout:
+          type: ["string", "null"]
+        logins:
+          type: integer
+
+    WalletJournalEntry:
+      type: object
+      required: [id, date, refType, amount, description]
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        refType:
+          type: string
+        amount:
+          type: number
+        balance:
+          type: ["number", "null"]
+        firstPartyId:
+          type: ["integer", "null"]
+        firstPartyName:
+          type: ["string", "null"]
+        secondPartyId:
+          type: ["integer", "null"]
+        secondPartyName:
+          type: ["string", "null"]
+        description:
+          type: string
+        reason:
+          type: ["string", "null"]
+        tax:
+          type: ["number", "null"]

@@ -18,4 +18,5 @@ export interface CharacterDetail {
   activeIndustryJobs?: number;
   activeMarketOrders?: number;
   piColonies?: number;
+  needsReauth?: boolean;
 }

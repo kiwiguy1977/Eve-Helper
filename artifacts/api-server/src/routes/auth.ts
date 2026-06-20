@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getCharacterPublicInfo, getCharacterPortrait } from "../lib/esi";
 import { logger } from "../lib/logger";
 import crypto from "crypto";
+import { REQUIRED_SCOPES_STRING } from "../lib/scopes";
 
 const router = Router();
 
@@ -14,14 +15,7 @@ const CLIENT_ID = process.env["EVE_CLIENT_ID"];
 const CLIENT_SECRET = process.env["EVE_CLIENT_SECRET"];
 const REDIRECT_URI = process.env["EVE_CALLBACK_URL"];
 
-const SCOPES = [
-  "esi-planets.manage_planets.v1",
-  "esi-industry.read_character_jobs.v1",
-  "esi-markets.read_character_orders.v1",
-  "esi-wallet.read_character_wallet.v1",
-  "esi-skills.read_skills.v1",
-  "esi-assets.read_assets.v1",
-].join(" ");
+const SCOPES = REQUIRED_SCOPES_STRING;
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
   const parts = token.split(".");

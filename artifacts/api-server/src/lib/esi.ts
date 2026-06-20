@@ -329,3 +329,67 @@ export async function getTypeInfo(typeId: number) {
     return { name: `Type ${typeId}`, group_id: 0 };
   }
 }
+
+export async function getCharacterImplants(characterId: number): Promise<number[]> {
+  const token = await getValidAccessToken(characterId);
+  return esiGet<number[]>(`/characters/${characterId}/implants/`, token);
+}
+
+export async function getCharacterClones(characterId: number) {
+  const token = await getValidAccessToken(characterId);
+  return esiGet<{
+    home_location?: { location_id: number; location_type: string };
+    jump_clones: Array<{
+      jump_clone_id: number;
+      location_id: number;
+      location_type: string;
+      name?: string;
+      implants: number[];
+    }>;
+    last_clone_jump_date?: string;
+    last_station_change_date?: string;
+  }>(`/characters/${characterId}/clones/`, token);
+}
+
+export async function getCharacterLoyaltyPoints(characterId: number) {
+  const token = await getValidAccessToken(characterId);
+  return esiGet<Array<{ corporation_id: number; loyalty_points: number }>>(
+    `/characters/${characterId}/loyalty/`,
+    token
+  );
+}
+
+export async function getCharacterStandings(characterId: number) {
+  const token = await getValidAccessToken(characterId);
+  return esiGet<Array<{ from_id: number; from_type: string; standing: number }>>(
+    `/characters/${characterId}/standings/`,
+    token
+  );
+}
+
+export async function getCharacterOnline(characterId: number) {
+  const token = await getValidAccessToken(characterId);
+  return esiGet<{
+    online: boolean;
+    last_login?: string;
+    last_logout?: string;
+    logins?: number;
+  }>(`/characters/${characterId}/online/`, token);
+}
+
+export async function getWalletJournal(characterId: number) {
+  const token = await getValidAccessToken(characterId);
+  return esiGetAllPages<{
+    id: number;
+    date: string;
+    ref_type: string;
+    amount?: number;
+    balance?: number;
+    first_party_id?: number;
+    second_party_id?: number;
+    description: string;
+    reason?: string;
+    tax?: number;
+    tax_receiver_id?: number;
+  }>(`/characters/${characterId}/wallet/journal/`, token);
+}

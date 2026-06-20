@@ -14,4 +14,5 @@ export interface Character {
   allianceId: number | null;
   portraitUrl?: string;
   securityStatus?: number;
+  needsReauth?: boolean;
 }

@@ -30,6 +30,7 @@ export interface Character {
   allianceId: number | null;
   portraitUrl?: string;
   securityStatus?: number;
+  needsReauth?: boolean;
 }
 
 export interface CharacterDetail {
@@ -44,6 +45,7 @@ export interface CharacterDetail {
   activeIndustryJobs?: number;
   activeMarketOrders?: number;
   piColonies?: number;
+  needsReauth?: boolean;
 }
 
 export interface SkillSummary {
@@ -264,6 +266,71 @@ export interface DashboardOverview {
   totalActiveJobs: number;
   totalActiveOrders: number;
   totalColonies: number;
+}
+
+export interface CharacterImplant {
+  typeId: number;
+  typeName: string;
+}
+
+export interface JumpClone {
+  jumpCloneId: number;
+  locationId: number;
+  /** @nullable */
+  name?: string | null;
+  implants: CharacterImplant[];
+}
+
+export interface CharacterClones {
+  /** @nullable */
+  homeLocationId?: number | null;
+  jumpClones: JumpClone[];
+  /** @nullable */
+  lastCloneJumpDate?: string | null;
+}
+
+export interface LoyaltyEntry {
+  corporationId: number;
+  corporationName: string;
+  loyaltyPoints: number;
+}
+
+export interface Standing {
+  fromId: number;
+  fromType: string;
+  fromName: string;
+  standing: number;
+}
+
+export interface CharacterOnline {
+  online: boolean;
+  /** @nullable */
+  lastLogin?: string | null;
+  /** @nullable */
+  lastLogout?: string | null;
+  logins: number;
+}
+
+export interface WalletJournalEntry {
+  id: number;
+  date: string;
+  refType: string;
+  amount: number;
+  /** @nullable */
+  balance?: number | null;
+  /** @nullable */
+  firstPartyId?: number | null;
+  /** @nullable */
+  firstPartyName?: string | null;
+  /** @nullable */
+  secondPartyId?: number | null;
+  /** @nullable */
+  secondPartyName?: string | null;
+  description: string;
+  /** @nullable */
+  reason?: string | null;
+  /** @nullable */
+  tax?: number | null;
 }
 
 export type EveLoginParams = {

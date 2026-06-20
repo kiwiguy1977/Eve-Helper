@@ -61,7 +61,8 @@ export const ListCharactersResponseItem = zod.object({
   "corporationId": zod.number(),
   "allianceId": zod.number().nullable(),
   "portraitUrl": zod.string().optional(),
-  "securityStatus": zod.number().optional()
+  "securityStatus": zod.number().optional(),
+  "needsReauth": zod.boolean().optional()
 })
 export const ListCharactersResponse = zod.array(ListCharactersResponseItem)
 
@@ -83,7 +84,8 @@ export const GetCharacterResponse = zod.object({
   "walletBalance": zod.number(),
   "activeIndustryJobs": zod.number().optional(),
   "activeMarketOrders": zod.number().optional(),
-  "piColonies": zod.number().optional()
+  "piColonies": zod.number().optional(),
+  "needsReauth": zod.boolean().optional()
 })
 
 
@@ -555,12 +557,119 @@ export const GetDashboardOverviewResponse = zod.object({
   "corporationId": zod.number(),
   "allianceId": zod.number().nullable(),
   "portraitUrl": zod.string().optional(),
-  "securityStatus": zod.number().optional()
+  "securityStatus": zod.number().optional(),
+  "needsReauth": zod.boolean().optional()
 })),
   "totalWalletBalance": zod.number(),
   "totalActiveJobs": zod.number(),
   "totalActiveOrders": zod.number(),
   "totalColonies": zod.number()
 })
+
+
+/**
+ * @summary Get active implants for a character
+ */
+export const GetCharacterImplantsParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetCharacterImplantsResponseItem = zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string()
+})
+export const GetCharacterImplantsResponse = zod.array(GetCharacterImplantsResponseItem)
+
+
+/**
+ * @summary Get jump clones for a character
+ */
+export const GetCharacterClonesParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetCharacterClonesResponse = zod.object({
+  "homeLocationId": zod.number().nullish(),
+  "jumpClones": zod.array(zod.object({
+  "jumpCloneId": zod.number(),
+  "locationId": zod.number(),
+  "name": zod.string().nullish(),
+  "implants": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string()
+}))
+})),
+  "lastCloneJumpDate": zod.string().nullish()
+})
+
+
+/**
+ * @summary Get loyalty point balances for a character
+ */
+export const GetCharacterLoyaltyParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetCharacterLoyaltyResponseItem = zod.object({
+  "corporationId": zod.number(),
+  "corporationName": zod.string(),
+  "loyaltyPoints": zod.number()
+})
+export const GetCharacterLoyaltyResponse = zod.array(GetCharacterLoyaltyResponseItem)
+
+
+/**
+ * @summary Get faction and NPC standings for a character
+ */
+export const GetCharacterStandingsParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetCharacterStandingsResponseItem = zod.object({
+  "fromId": zod.number(),
+  "fromType": zod.string(),
+  "fromName": zod.string(),
+  "standing": zod.number()
+})
+export const GetCharacterStandingsResponse = zod.array(GetCharacterStandingsResponseItem)
+
+
+/**
+ * @summary Get online status for a character
+ */
+export const GetCharacterOnlineParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetCharacterOnlineResponse = zod.object({
+  "online": zod.boolean(),
+  "lastLogin": zod.string().nullish(),
+  "lastLogout": zod.string().nullish(),
+  "logins": zod.number()
+})
+
+
+/**
+ * @summary Get wallet journal entries for a character
+ */
+export const GetWalletJournalParams = zod.object({
+  "characterId": zod.coerce.number()
+})
+
+export const GetWalletJournalResponseItem = zod.object({
+  "id": zod.number(),
+  "date": zod.string(),
+  "refType": zod.string(),
+  "amount": zod.number(),
+  "balance": zod.number().nullish(),
+  "firstPartyId": zod.number().nullish(),
+  "firstPartyName": zod.string().nullish(),
+  "secondPartyId": zod.number().nullish(),
+  "secondPartyName": zod.string().nullish(),
+  "description": zod.string(),
+  "reason": zod.string().nullish(),
+  "tax": zod.number().nullish()
+})
+export const GetWalletJournalResponse = zod.array(GetWalletJournalResponseItem)
 
 

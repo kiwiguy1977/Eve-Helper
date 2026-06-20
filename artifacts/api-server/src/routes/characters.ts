@@ -9,10 +9,23 @@ import {
   getIndustryJobs,
   getMarketOrders,
   getPiColonies,
+  getCharacterImplants,
+  getCharacterClones,
+  getCharacterLoyaltyPoints,
+  getCharacterStandings,
+  getCharacterOnline,
+  getWalletJournal,
+  resolveNames,
 } from "../lib/esi";
 import { requireAuth } from "../middlewares/requireAuth";
+import { REQUIRED_SCOPES } from "../lib/scopes";
 
 const router = Router();
+
+function checkNeedsReauth(storedScopes: string): boolean {
+  const granted = new Set(storedScopes.split(" ").map((s) => s.trim()).filter(Boolean));
+  return REQUIRED_SCOPES.some((s) => !granted.has(s));
+}
 
 router.get("/characters", requireAuth, async (req, res) => {
   const characterIds = req.session.characterIds ?? [];
@@ -43,6 +56,7 @@ router.get("/characters", requireAuth, async (req, res) => {
         allianceId: c.allianceId ?? null,
         portraitUrl,
         securityStatus,
+        needsReauth: checkNeedsReauth(c.scopes),
       };
     })
   );
@@ -100,6 +114,7 @@ router.get("/characters/:characterId", requireAuth, async (req, res) => {
     activeIndustryJobs,
     activeMarketOrders,
     piColonies,
+    needsReauth: checkNeedsReauth(char.scopes),
   });
 });
 
@@ -133,6 +148,152 @@ router.get("/characters/:characterId/skills", requireAuth, async (req, res) => {
     unallocatedSp: skills.unallocated_sp ?? 0,
     skillsAtLevel5,
   });
+});
+
+router.get("/characters/:characterId/implants", requireAuth, async (req, res) => {
+  const characterId = parseInt(req.params['characterId'] as string, 10);
+  const sessionIds = req.session.characterIds ?? [];
+
+  if (!sessionIds.includes(characterId)) {
+    return res.status(403).json({ error: "Not authorized for this character" });
+  }
+
+  const typeIds = await getCharacterImplants(characterId);
+  const names = await resolveNames(typeIds);
+
+  return res.json(
+    typeIds.map((typeId) => ({
+      typeId,
+      typeName: names.get(typeId) ?? `Type ${typeId}`,
+    }))
+  );
+});
+
+router.get("/characters/:characterId/clones", requireAuth, async (req, res) => {
+  const characterId = parseInt(req.params['characterId'] as string, 10);
+  const sessionIds = req.session.characterIds ?? [];
+
+  if (!sessionIds.includes(characterId)) {
+    return res.status(403).json({ error: "Not authorized for this character" });
+  }
+
+  const clones = await getCharacterClones(characterId);
+  const allImplantIds = clones.jump_clones.flatMap((jc) => jc.implants);
+  const implantNames = await resolveNames(allImplantIds);
+
+  return res.json({
+    homeLocationId: clones.home_location?.location_id ?? null,
+    jumpClones: clones.jump_clones.map((jc) => ({
+      jumpCloneId: jc.jump_clone_id,
+      locationId: jc.location_id,
+      name: jc.name ?? null,
+      implants: jc.implants.map((tid) => ({
+        typeId: tid,
+        typeName: implantNames.get(tid) ?? `Type ${tid}`,
+      })),
+    })),
+    lastCloneJumpDate: clones.last_clone_jump_date ?? null,
+  });
+});
+
+router.get("/characters/:characterId/loyalty", requireAuth, async (req, res) => {
+  const characterId = parseInt(req.params['characterId'] as string, 10);
+  const sessionIds = req.session.characterIds ?? [];
+
+  if (!sessionIds.includes(characterId)) {
+    return res.status(403).json({ error: "Not authorized for this character" });
+  }
+
+  const loyalty = await getCharacterLoyaltyPoints(characterId);
+  const corpIds = loyalty.map((l) => l.corporation_id);
+  const names = await resolveNames(corpIds);
+
+  return res.json(
+    loyalty
+      .map((l) => ({
+        corporationId: l.corporation_id,
+        corporationName: names.get(l.corporation_id) ?? `Corp ${l.corporation_id}`,
+        loyaltyPoints: l.loyalty_points,
+      }))
+      .sort((a, b) => b.loyaltyPoints - a.loyaltyPoints)
+  );
+});
+
+router.get("/characters/:characterId/standings", requireAuth, async (req, res) => {
+  const characterId = parseInt(req.params['characterId'] as string, 10);
+  const sessionIds = req.session.characterIds ?? [];
+
+  if (!sessionIds.includes(characterId)) {
+    return res.status(403).json({ error: "Not authorized for this character" });
+  }
+
+  const standings = await getCharacterStandings(characterId);
+  const entityIds = standings.map((s) => s.from_id);
+  const names = await resolveNames(entityIds);
+
+  return res.json(
+    standings
+      .map((s) => ({
+        fromId: s.from_id,
+        fromType: s.from_type,
+        fromName: names.get(s.from_id) ?? `Entity ${s.from_id}`,
+        standing: s.standing,
+      }))
+      .sort((a, b) => b.standing - a.standing)
+  );
+});
+
+router.get("/characters/:characterId/online", requireAuth, async (req, res) => {
+  const characterId = parseInt(req.params['characterId'] as string, 10);
+  const sessionIds = req.session.characterIds ?? [];
+
+  if (!sessionIds.includes(characterId)) {
+    return res.status(403).json({ error: "Not authorized for this character" });
+  }
+
+  const online = await getCharacterOnline(characterId);
+
+  return res.json({
+    online: online.online,
+    lastLogin: online.last_login ?? null,
+    lastLogout: online.last_logout ?? null,
+    logins: online.logins ?? 0,
+  });
+});
+
+router.get("/characters/:characterId/wallet/journal", requireAuth, async (req, res) => {
+  const characterId = parseInt(req.params['characterId'] as string, 10);
+  const sessionIds = req.session.characterIds ?? [];
+
+  if (!sessionIds.includes(characterId)) {
+    return res.status(403).json({ error: "Not authorized for this character" });
+  }
+
+  const journal = await getWalletJournal(characterId);
+
+  const partyIds = new Set<number>();
+  for (const entry of journal) {
+    if (entry.first_party_id) partyIds.add(entry.first_party_id);
+    if (entry.second_party_id) partyIds.add(entry.second_party_id);
+  }
+  const partyNames = await resolveNames([...partyIds]);
+
+  return res.json(
+    journal.map((entry) => ({
+      id: entry.id,
+      date: entry.date,
+      refType: entry.ref_type,
+      amount: entry.amount ?? 0,
+      balance: entry.balance ?? null,
+      firstPartyId: entry.first_party_id ?? null,
+      firstPartyName: entry.first_party_id ? (partyNames.get(entry.first_party_id) ?? null) : null,
+      secondPartyId: entry.second_party_id ?? null,
+      secondPartyName: entry.second_party_id ? (partyNames.get(entry.second_party_id) ?? null) : null,
+      description: entry.description,
+      reason: entry.reason ?? null,
+      tax: entry.tax ?? null,
+    }))
+  );
 });
 
 export default router;

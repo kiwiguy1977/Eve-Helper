@@ -24,7 +24,10 @@ import type {
   BlueprintMaterials,
   BlueprintSearchResult,
   Character,
+  CharacterClones,
   CharacterDetail,
+  CharacterImplant,
+  CharacterOnline,
   Colony,
   ColonyLayout,
   CreateProjectBody,
@@ -35,6 +38,7 @@ import type {
   HealthStatus,
   IndustryJob,
   IndustrySummary,
+  LoyaltyEntry,
   MarketOrder,
   PiSummary,
   Project,
@@ -42,10 +46,12 @@ import type {
   SearchBlueprintsParams,
   SessionInfo,
   SkillSummary,
+  Standing,
   SuccessResponse,
   TradeSummary,
   UpdateProjectBody,
   WalletBalance,
+  WalletJournalEntry,
   WalletTransaction
 } from './api.schemas';
 
@@ -2288,6 +2294,468 @@ export function useGetDashboardOverview<TData = Awaited<ReturnType<typeof getDas
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDashboardOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCharacterImplantsUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/implants`
+}
+
+/**
+ * @summary Get active implants for a character
+ */
+export const getCharacterImplants = async (characterId: number, options?: RequestInit): Promise<CharacterImplant[]> => {
+
+  return customFetch<CharacterImplant[]>(getGetCharacterImplantsUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCharacterImplantsQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/implants`
+    ] as const;
+    }
+
+
+export const getGetCharacterImplantsQueryOptions = <TData = Awaited<ReturnType<typeof getCharacterImplants>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterImplants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCharacterImplantsQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCharacterImplants>>> = ({ signal }) => getCharacterImplants(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCharacterImplants>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCharacterImplantsQueryResult = NonNullable<Awaited<ReturnType<typeof getCharacterImplants>>>
+export type GetCharacterImplantsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get active implants for a character
+ */
+
+export function useGetCharacterImplants<TData = Awaited<ReturnType<typeof getCharacterImplants>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterImplants>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCharacterImplantsQueryOptions(characterId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCharacterClonesUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/clones`
+}
+
+/**
+ * @summary Get jump clones for a character
+ */
+export const getCharacterClones = async (characterId: number, options?: RequestInit): Promise<CharacterClones> => {
+
+  return customFetch<CharacterClones>(getGetCharacterClonesUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCharacterClonesQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/clones`
+    ] as const;
+    }
+
+
+export const getGetCharacterClonesQueryOptions = <TData = Awaited<ReturnType<typeof getCharacterClones>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterClones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCharacterClonesQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCharacterClones>>> = ({ signal }) => getCharacterClones(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCharacterClones>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCharacterClonesQueryResult = NonNullable<Awaited<ReturnType<typeof getCharacterClones>>>
+export type GetCharacterClonesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get jump clones for a character
+ */
+
+export function useGetCharacterClones<TData = Awaited<ReturnType<typeof getCharacterClones>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterClones>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCharacterClonesQueryOptions(characterId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCharacterLoyaltyUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/loyalty`
+}
+
+/**
+ * @summary Get loyalty point balances for a character
+ */
+export const getCharacterLoyalty = async (characterId: number, options?: RequestInit): Promise<LoyaltyEntry[]> => {
+
+  return customFetch<LoyaltyEntry[]>(getGetCharacterLoyaltyUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCharacterLoyaltyQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/loyalty`
+    ] as const;
+    }
+
+
+export const getGetCharacterLoyaltyQueryOptions = <TData = Awaited<ReturnType<typeof getCharacterLoyalty>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterLoyalty>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCharacterLoyaltyQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCharacterLoyalty>>> = ({ signal }) => getCharacterLoyalty(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCharacterLoyalty>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCharacterLoyaltyQueryResult = NonNullable<Awaited<ReturnType<typeof getCharacterLoyalty>>>
+export type GetCharacterLoyaltyQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get loyalty point balances for a character
+ */
+
+export function useGetCharacterLoyalty<TData = Awaited<ReturnType<typeof getCharacterLoyalty>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterLoyalty>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCharacterLoyaltyQueryOptions(characterId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCharacterStandingsUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/standings`
+}
+
+/**
+ * @summary Get faction and NPC standings for a character
+ */
+export const getCharacterStandings = async (characterId: number, options?: RequestInit): Promise<Standing[]> => {
+
+  return customFetch<Standing[]>(getGetCharacterStandingsUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCharacterStandingsQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/standings`
+    ] as const;
+    }
+
+
+export const getGetCharacterStandingsQueryOptions = <TData = Awaited<ReturnType<typeof getCharacterStandings>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterStandings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCharacterStandingsQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCharacterStandings>>> = ({ signal }) => getCharacterStandings(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCharacterStandings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCharacterStandingsQueryResult = NonNullable<Awaited<ReturnType<typeof getCharacterStandings>>>
+export type GetCharacterStandingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get faction and NPC standings for a character
+ */
+
+export function useGetCharacterStandings<TData = Awaited<ReturnType<typeof getCharacterStandings>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterStandings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCharacterStandingsQueryOptions(characterId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCharacterOnlineUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/online`
+}
+
+/**
+ * @summary Get online status for a character
+ */
+export const getCharacterOnline = async (characterId: number, options?: RequestInit): Promise<CharacterOnline> => {
+
+  return customFetch<CharacterOnline>(getGetCharacterOnlineUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCharacterOnlineQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/online`
+    ] as const;
+    }
+
+
+export const getGetCharacterOnlineQueryOptions = <TData = Awaited<ReturnType<typeof getCharacterOnline>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterOnline>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCharacterOnlineQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCharacterOnline>>> = ({ signal }) => getCharacterOnline(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCharacterOnline>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCharacterOnlineQueryResult = NonNullable<Awaited<ReturnType<typeof getCharacterOnline>>>
+export type GetCharacterOnlineQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get online status for a character
+ */
+
+export function useGetCharacterOnline<TData = Awaited<ReturnType<typeof getCharacterOnline>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCharacterOnline>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCharacterOnlineQueryOptions(characterId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWalletJournalUrl = (characterId: number,) => {
+
+
+
+
+  return `/api/characters/${characterId}/wallet/journal`
+}
+
+/**
+ * @summary Get wallet journal entries for a character
+ */
+export const getWalletJournal = async (characterId: number, options?: RequestInit): Promise<WalletJournalEntry[]> => {
+
+  return customFetch<WalletJournalEntry[]>(getGetWalletJournalUrl(characterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWalletJournalQueryKey = (characterId: number,) => {
+    return [
+    `/api/characters/${characterId}/wallet/journal`
+    ] as const;
+    }
+
+
+export const getGetWalletJournalQueryOptions = <TData = Awaited<ReturnType<typeof getWalletJournal>>, TError = ErrorType<unknown>>(characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWalletJournal>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWalletJournalQueryKey(characterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWalletJournal>>> = ({ signal }) => getWalletJournal(characterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(characterId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWalletJournal>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWalletJournalQueryResult = NonNullable<Awaited<ReturnType<typeof getWalletJournal>>>
+export type GetWalletJournalQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get wallet journal entries for a character
+ */
+
+export function useGetWalletJournal<TData = Awaited<ReturnType<typeof getWalletJournal>>, TError = ErrorType<unknown>>(
+ characterId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWalletJournal>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWalletJournalQueryOptions(characterId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
