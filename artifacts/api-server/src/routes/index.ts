@@ -12,6 +12,7 @@ import projectsRouter from "./projects";
 import settingsRouter from "./settings";
 import plannedJobsRouter from "./planned-jobs";
 import piPlanRouter from "./pi-plan";
+import miningRouter from "./mining";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(projectsRouter);
 router.use(settingsRouter);
 router.use(plannedJobsRouter);
 router.use(piPlanRouter);
+router.use(miningRouter);
 
 export default router;

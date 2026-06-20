@@ -537,6 +537,90 @@ export interface ShoppingList {
   totalEstimatedIsk: number;
 }
 
+export interface MineralType {
+  typeId: number;
+  name: string;
+}
+
+export interface OreRecommendation {
+  oreTypeId: number;
+  oreName: string;
+  mineralTypeId: number;
+  mineralName: string;
+  mineralPerHour: number;
+  unitsPerHour: number;
+  hoursNeeded: number;
+}
+
+export interface MiningSystemRecommendation {
+  systemId: number;
+  systemName: string;
+  secStatus: number;
+  jumps: number;
+  coveredMinerals: number[];
+  ores: OreRecommendation[];
+}
+
+export type MiningAssignmentStatus = typeof MiningAssignmentStatus[keyof typeof MiningAssignmentStatus];
+
+
+export const MiningAssignmentStatus = {
+  planned: 'planned',
+  active: 'active',
+  complete: 'complete',
+} as const;
+
+export interface MiningAssignment {
+  id: string;
+  /** @nullable */
+  projectId?: string | null;
+  /** @nullable */
+  characterId?: number | null;
+  /** @nullable */
+  characterName?: string | null;
+  systemId: number;
+  systemName: string;
+  oreTypeId: number;
+  oreName: string;
+  mineralTypeId: number;
+  mineralName: string;
+  quantityTarget: number;
+  quantityDone: number;
+  status: MiningAssignmentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateMiningAssignment {
+  /** @nullable */
+  projectId?: string | null;
+  /** @nullable */
+  characterId?: number | null;
+  /** @nullable */
+  characterName?: string | null;
+  systemId: number;
+  systemName: string;
+  oreTypeId: number;
+  oreName: string;
+  mineralTypeId: number;
+  mineralName: string;
+  quantityTarget: number;
+}
+
+export type UpdateMiningAssignmentStatus = typeof UpdateMiningAssignmentStatus[keyof typeof UpdateMiningAssignmentStatus];
+
+
+export const UpdateMiningAssignmentStatus = {
+  planned: 'planned',
+  active: 'active',
+  complete: 'complete',
+} as const;
+
+export interface UpdateMiningAssignment {
+  status?: UpdateMiningAssignmentStatus;
+  quantityDone?: number;
+}
+
 export type EveLoginParams = {
 /**
  * Optional existing character ID to re-auth
@@ -615,5 +699,21 @@ export type UpdatePlannedJobStatus200 = {
 export type UniverseSearchParams = {
 q: string;
 category?: string;
+};
+
+export type GetMiningRecommendationsParams = {
+fromSystemId: number;
+/**
+ * Comma-separated typeId:quantity pairs (e.g. 34:50000,35:20000)
+ */
+minerals: string;
+maxJumps?: number;
+};
+
+export type ListMiningAssignmentsParams = {
+/**
+ * @nullable
+ */
+projectId?: string | null;
 };
 

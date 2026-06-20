@@ -30,6 +30,8 @@ tags:
     description: EVE universe search
   - name: planned-jobs
     description: Planned manufacturing jobs linked to projects
+  - name: mining
+    description: Mining recommendations and assignments
 paths:
   /healthz:
     get:
@@ -954,6 +956,133 @@ paths:
                 items:
                   $ref: "#/components/schemas/UniverseSearchResult"
 
+
+  /mining/minerals:
+    get:
+      operationId: getMineralList
+      tags: [mining]
+      summary: List all mineable mineral types
+      responses:
+        "200":
+          description: Mineral list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MineralType"
+
+  /mining/recommend:
+    get:
+      operationId: getMiningRecommendations
+      tags: [mining]
+      summary: Recommend nearby systems for mining required minerals
+      parameters:
+        - name: fromSystemId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: minerals
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Comma-separated typeId:quantity pairs (e.g. 34:50000,35:20000)"
+        - name: maxJumps
+          in: query
+          schema:
+            type: integer
+            default: 5
+      responses:
+        "200":
+          description: System recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MiningSystemRecommendation"
+
+  /mining/assignments:
+    get:
+      operationId: listMiningAssignments
+      tags: [mining]
+      summary: List mining assignments (optionally filtered by project)
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Mining assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MiningAssignment"
+    post:
+      operationId: createMiningAssignment
+      tags: [mining]
+      summary: Create a mining assignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMiningAssignment"
+      responses:
+        "201":
+          description: Created assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MiningAssignment"
+
+  /mining/assignments/{id}:
+    patch:
+      operationId: updateMiningAssignment
+      tags: [mining]
+      summary: Update assignment status or quantity done
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMiningAssignment"
+      responses:
+        "200":
+          description: Updated assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MiningAssignment"
+    delete:
+      operationId: deleteMiningAssignment
+      tags: [mining]
+      summary: Delete a mining assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -1813,3 +1942,122 @@ components:
             $ref: "#/components/schemas/ShoppingListItem"
         totalEstimatedIsk:
           type: number
+
+    MineralType:
+      type: object
+      required: [typeId, name]
+      properties:
+        typeId:
+          type: integer
+        name:
+          type: string
+
+    OreRecommendation:
+      type: object
+      required: [oreTypeId, oreName, mineralTypeId, mineralName, mineralPerHour, unitsPerHour, hoursNeeded]
+      properties:
+        oreTypeId:
+          type: integer
+        oreName:
+          type: string
+        mineralTypeId:
+          type: integer
+        mineralName:
+          type: string
+        mineralPerHour:
+          type: integer
+        unitsPerHour:
+          type: integer
+        hoursNeeded:
+          type: number
+
+    MiningSystemRecommendation:
+      type: object
+      required: [systemId, systemName, secStatus, jumps, coveredMinerals, ores]
+      properties:
+        systemId:
+          type: integer
+        systemName:
+          type: string
+        secStatus:
+          type: number
+        jumps:
+          type: integer
+        coveredMinerals:
+          type: array
+          items:
+            type: integer
+        ores:
+          type: array
+          items:
+            $ref: "#/components/schemas/OreRecommendation"
+
+    MiningAssignment:
+      type: object
+      required: [id, systemId, systemName, oreTypeId, oreName, mineralTypeId, mineralName, quantityTarget, quantityDone, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        projectId:
+          type: ["string", "null"]
+        characterId:
+          type: ["integer", "null"]
+        characterName:
+          type: ["string", "null"]
+        systemId:
+          type: integer
+        systemName:
+          type: string
+        oreTypeId:
+          type: integer
+        oreName:
+          type: string
+        mineralTypeId:
+          type: integer
+        mineralName:
+          type: string
+        quantityTarget:
+          type: integer
+        quantityDone:
+          type: integer
+        status:
+          type: string
+          enum: [planned, active, complete]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    CreateMiningAssignment:
+      type: object
+      required: [systemId, systemName, oreTypeId, oreName, mineralTypeId, mineralName, quantityTarget]
+      properties:
+        projectId:
+          type: ["string", "null"]
+        characterId:
+          type: ["integer", "null"]
+        characterName:
+          type: ["string", "null"]
+        systemId:
+          type: integer
+        systemName:
+          type: string
+        oreTypeId:
+          type: integer
+        oreName:
+          type: string
+        mineralTypeId:
+          type: integer
+        mineralName:
+          type: string
+        quantityTarget:
+          type: integer
+
+    UpdateMiningAssignment:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [planned, active, complete]
+        quantityDone:
+          type: integer

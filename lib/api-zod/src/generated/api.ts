@@ -1153,3 +1153,131 @@ export const UniverseSearchResponseItem = zod.object({
 export const UniverseSearchResponse = zod.array(UniverseSearchResponseItem)
 
 
+/**
+ * @summary List all mineable mineral types
+ */
+export const GetMineralListResponseItem = zod.object({
+  "typeId": zod.number(),
+  "name": zod.string()
+})
+export const GetMineralListResponse = zod.array(GetMineralListResponseItem)
+
+
+/**
+ * @summary Recommend nearby systems for mining required minerals
+ */
+export const getMiningRecommendationsQueryMaxJumpsDefault = 5;
+
+export const GetMiningRecommendationsQueryParams = zod.object({
+  "fromSystemId": zod.coerce.number(),
+  "minerals": zod.coerce.string().describe('Comma-separated typeId:quantity pairs (e.g. 34:50000,35:20000)'),
+  "maxJumps": zod.coerce.number().default(getMiningRecommendationsQueryMaxJumpsDefault)
+})
+
+export const GetMiningRecommendationsResponseItem = zod.object({
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "secStatus": zod.number(),
+  "jumps": zod.number(),
+  "coveredMinerals": zod.array(zod.number()),
+  "ores": zod.array(zod.object({
+  "oreTypeId": zod.number(),
+  "oreName": zod.string(),
+  "mineralTypeId": zod.number(),
+  "mineralName": zod.string(),
+  "mineralPerHour": zod.number(),
+  "unitsPerHour": zod.number(),
+  "hoursNeeded": zod.number()
+}))
+})
+export const GetMiningRecommendationsResponse = zod.array(GetMiningRecommendationsResponseItem)
+
+
+/**
+ * @summary List mining assignments (optionally filtered by project)
+ */
+export const ListMiningAssignmentsQueryParams = zod.object({
+  "projectId": zod.coerce.string().nullish()
+})
+
+export const ListMiningAssignmentsResponseItem = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string().nullish(),
+  "characterId": zod.number().nullish(),
+  "characterName": zod.string().nullish(),
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "oreTypeId": zod.number(),
+  "oreName": zod.string(),
+  "mineralTypeId": zod.number(),
+  "mineralName": zod.string(),
+  "quantityTarget": zod.number(),
+  "quantityDone": zod.number(),
+  "status": zod.enum(['planned', 'active', 'complete']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListMiningAssignmentsResponse = zod.array(ListMiningAssignmentsResponseItem)
+
+
+/**
+ * @summary Create a mining assignment
+ */
+export const CreateMiningAssignmentBody = zod.object({
+  "projectId": zod.string().nullish(),
+  "characterId": zod.number().nullish(),
+  "characterName": zod.string().nullish(),
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "oreTypeId": zod.number(),
+  "oreName": zod.string(),
+  "mineralTypeId": zod.number(),
+  "mineralName": zod.string(),
+  "quantityTarget": zod.number()
+})
+
+
+/**
+ * @summary Update assignment status or quantity done
+ */
+export const UpdateMiningAssignmentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateMiningAssignmentBody = zod.object({
+  "status": zod.enum(['planned', 'active', 'complete']).optional(),
+  "quantityDone": zod.number().optional()
+})
+
+export const UpdateMiningAssignmentResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string().nullish(),
+  "characterId": zod.number().nullish(),
+  "characterName": zod.string().nullish(),
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "oreTypeId": zod.number(),
+  "oreName": zod.string(),
+  "mineralTypeId": zod.number(),
+  "mineralName": zod.string(),
+  "quantityTarget": zod.number(),
+  "quantityDone": zod.number(),
+  "status": zod.enum(['planned', 'active', 'complete']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a mining assignment
+ */
+export const DeleteMiningAssignmentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteMiningAssignmentResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().nullish()
+})
+
+

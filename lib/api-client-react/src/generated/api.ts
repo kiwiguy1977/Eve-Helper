@@ -31,6 +31,7 @@ import type {
   ClearPlannedJobs200,
   Colony,
   ColonyLayout,
+  CreateMiningAssignment,
   CreateProjectBody,
   DashboardOverview,
   EveCallbackParams,
@@ -38,11 +39,16 @@ import type {
   GenerateJobsResult,
   GeneratePiPlanBody,
   GetBlueprintMaterialsParams,
+  GetMiningRecommendationsParams,
   HealthStatus,
   IndustryJob,
   IndustrySummary,
+  ListMiningAssignmentsParams,
   LoyaltyEntry,
   MarketOrder,
+  MineralType,
+  MiningAssignment,
+  MiningSystemRecommendation,
   PiPlan,
   PiSummary,
   PlannedJob,
@@ -57,6 +63,7 @@ import type {
   TradeSummary,
   UniverseSearchParams,
   UniverseSearchResult,
+  UpdateMiningAssignment,
   UpdatePlannedJobStatus200,
   UpdatePlannedJobStatusBody,
   UpdateProjectBody,
@@ -3525,4 +3532,462 @@ export function useUniverseSearch<TData = Awaited<ReturnType<typeof universeSear
 
 
 
+
+export const getGetMineralListUrl = () => {
+
+
+
+
+  return `/api/mining/minerals`
+}
+
+/**
+ * @summary List all mineable mineral types
+ */
+export const getMineralList = async ( options?: RequestInit): Promise<MineralType[]> => {
+
+  return customFetch<MineralType[]>(getGetMineralListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMineralListQueryKey = () => {
+    return [
+    `/api/mining/minerals`
+    ] as const;
+    }
+
+
+export const getGetMineralListQueryOptions = <TData = Awaited<ReturnType<typeof getMineralList>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMineralList>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMineralListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMineralList>>> = ({ signal }) => getMineralList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMineralList>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMineralListQueryResult = NonNullable<Awaited<ReturnType<typeof getMineralList>>>
+export type GetMineralListQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all mineable mineral types
+ */
+
+export function useGetMineralList<TData = Awaited<ReturnType<typeof getMineralList>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMineralList>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMineralListQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetMiningRecommendationsUrl = (params: GetMiningRecommendationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/mining/recommend?${stringifiedParams}` : `/api/mining/recommend`
+}
+
+/**
+ * @summary Recommend nearby systems for mining required minerals
+ */
+export const getMiningRecommendations = async (params: GetMiningRecommendationsParams, options?: RequestInit): Promise<MiningSystemRecommendation[]> => {
+
+  return customFetch<MiningSystemRecommendation[]>(getGetMiningRecommendationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMiningRecommendationsQueryKey = (params?: GetMiningRecommendationsParams,) => {
+    return [
+    `/api/mining/recommend`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMiningRecommendationsQueryOptions = <TData = Awaited<ReturnType<typeof getMiningRecommendations>>, TError = ErrorType<unknown>>(params: GetMiningRecommendationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMiningRecommendations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMiningRecommendationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMiningRecommendations>>> = ({ signal }) => getMiningRecommendations(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMiningRecommendations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMiningRecommendationsQueryResult = NonNullable<Awaited<ReturnType<typeof getMiningRecommendations>>>
+export type GetMiningRecommendationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Recommend nearby systems for mining required minerals
+ */
+
+export function useGetMiningRecommendations<TData = Awaited<ReturnType<typeof getMiningRecommendations>>, TError = ErrorType<unknown>>(
+ params: GetMiningRecommendationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMiningRecommendations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMiningRecommendationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListMiningAssignmentsUrl = (params?: ListMiningAssignmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/mining/assignments?${stringifiedParams}` : `/api/mining/assignments`
+}
+
+/**
+ * @summary List mining assignments (optionally filtered by project)
+ */
+export const listMiningAssignments = async (params?: ListMiningAssignmentsParams, options?: RequestInit): Promise<MiningAssignment[]> => {
+
+  return customFetch<MiningAssignment[]>(getListMiningAssignmentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMiningAssignmentsQueryKey = (params?: ListMiningAssignmentsParams,) => {
+    return [
+    `/api/mining/assignments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMiningAssignmentsQueryOptions = <TData = Awaited<ReturnType<typeof listMiningAssignments>>, TError = ErrorType<unknown>>(params?: ListMiningAssignmentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMiningAssignments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMiningAssignmentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMiningAssignments>>> = ({ signal }) => listMiningAssignments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMiningAssignments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMiningAssignmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listMiningAssignments>>>
+export type ListMiningAssignmentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List mining assignments (optionally filtered by project)
+ */
+
+export function useListMiningAssignments<TData = Awaited<ReturnType<typeof listMiningAssignments>>, TError = ErrorType<unknown>>(
+ params?: ListMiningAssignmentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMiningAssignments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMiningAssignmentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateMiningAssignmentUrl = () => {
+
+
+
+
+  return `/api/mining/assignments`
+}
+
+/**
+ * @summary Create a mining assignment
+ */
+export const createMiningAssignment = async (createMiningAssignment: CreateMiningAssignment, options?: RequestInit): Promise<MiningAssignment> => {
+
+  return customFetch<MiningAssignment>(getCreateMiningAssignmentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createMiningAssignment,)
+  }
+);}
+
+
+
+
+export const getCreateMiningAssignmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMiningAssignment>>, TError,{data: BodyType<CreateMiningAssignment>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMiningAssignment>>, TError,{data: BodyType<CreateMiningAssignment>}, TContext> => {
+
+const mutationKey = ['createMiningAssignment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMiningAssignment>>, {data: BodyType<CreateMiningAssignment>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMiningAssignment(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMiningAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof createMiningAssignment>>>
+    export type CreateMiningAssignmentMutationBody = BodyType<CreateMiningAssignment>
+    export type CreateMiningAssignmentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a mining assignment
+ */
+export const useCreateMiningAssignment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMiningAssignment>>, TError,{data: BodyType<CreateMiningAssignment>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMiningAssignment>>,
+        TError,
+        {data: BodyType<CreateMiningAssignment>},
+        TContext
+      > => {
+      return useMutation(getCreateMiningAssignmentMutationOptions(options));
+    }
+
+export const getUpdateMiningAssignmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/mining/assignments/${id}`
+}
+
+/**
+ * @summary Update assignment status or quantity done
+ */
+export const updateMiningAssignment = async (id: string,
+    updateMiningAssignment: UpdateMiningAssignment, options?: RequestInit): Promise<MiningAssignment> => {
+
+  return customFetch<MiningAssignment>(getUpdateMiningAssignmentUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateMiningAssignment,)
+  }
+);}
+
+
+
+
+export const getUpdateMiningAssignmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMiningAssignment>>, TError,{id: string;data: BodyType<UpdateMiningAssignment>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMiningAssignment>>, TError,{id: string;data: BodyType<UpdateMiningAssignment>}, TContext> => {
+
+const mutationKey = ['updateMiningAssignment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMiningAssignment>>, {id: string;data: BodyType<UpdateMiningAssignment>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateMiningAssignment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMiningAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof updateMiningAssignment>>>
+    export type UpdateMiningAssignmentMutationBody = BodyType<UpdateMiningAssignment>
+    export type UpdateMiningAssignmentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update assignment status or quantity done
+ */
+export const useUpdateMiningAssignment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMiningAssignment>>, TError,{id: string;data: BodyType<UpdateMiningAssignment>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMiningAssignment>>,
+        TError,
+        {id: string;data: BodyType<UpdateMiningAssignment>},
+        TContext
+      > => {
+      return useMutation(getUpdateMiningAssignmentMutationOptions(options));
+    }
+
+export const getDeleteMiningAssignmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/mining/assignments/${id}`
+}
+
+/**
+ * @summary Delete a mining assignment
+ */
+export const deleteMiningAssignment = async (id: string, options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getDeleteMiningAssignmentUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteMiningAssignmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMiningAssignment>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMiningAssignment>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteMiningAssignment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMiningAssignment>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteMiningAssignment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMiningAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMiningAssignment>>>
+
+    export type DeleteMiningAssignmentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a mining assignment
+ */
+export const useDeleteMiningAssignment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMiningAssignment>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMiningAssignment>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteMiningAssignmentMutationOptions(options));
+    }
 

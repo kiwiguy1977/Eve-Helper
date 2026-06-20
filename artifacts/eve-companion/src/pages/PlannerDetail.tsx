@@ -3,7 +3,7 @@ import { Link, useParams, useLocation } from "wouter";
 import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, useGeneratePlannedJobs, getGetProjectQueryKey, useGeneratePiPlan, useGetPiPlan, getGetPiPlanQueryKey } from "@workspace/api-client-react";
 import type { PiPlan } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings, Zap, PackageCheck, Globe, AlertTriangle, X, ArrowRight } from "lucide-react";
+import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings, Zap, PackageCheck, Globe, AlertTriangle, X, ArrowRight, Pickaxe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -163,6 +163,19 @@ function collectPiNodes(nodes: BomNode[]): Array<{ typeId: number; typeName: str
   return result;
 }
 
+const MINERAL_TYPE_IDS = new Set([34, 35, 36, 37, 38, 39, 40, 11399]);
+
+function collectBuyMineralNodes(nodes: BomNode[]): Array<{ typeId: number; typeName: string; quantityNeeded: number; quantityAvailable: number }> {
+  const result: Array<{ typeId: number; typeName: string; quantityNeeded: number; quantityAvailable: number }> = [];
+  for (const n of nodes) {
+    if (n.decision === "buy" && MINERAL_TYPE_IDS.has(n.typeId)) {
+      result.push({ typeId: n.typeId, typeName: n.typeName, quantityNeeded: n.quantityNeeded, quantityAvailable: n.quantityAvailable });
+    }
+    result.push(...collectBuyMineralNodes(n.children));
+  }
+  return result;
+}
+
 export function PlannerDetail() {
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -217,6 +230,9 @@ export function PlannerDetail() {
 
   const piNodes = collectPiNodes(currentBom);
   const hasPiNodes = piNodes.length > 0;
+
+  const buyMineralNodes = collectBuyMineralNodes(currentBom);
+  const hasBuyMinerals = buyMineralNodes.length > 0;
 
   const handleGenerateJobs = () => {
     generateJobs.mutate(
@@ -422,6 +438,28 @@ export function PlannerDetail() {
               </TooltipTrigger>
               <TooltipContent>
                 {`Optimize PI for ${piNodes.length} PI material${piNodes.length !== 1 ? "s" : ""}`}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {hasBuyMinerals && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 border-yellow-500/40 text-yellow-400 hover:bg-yellow-500/10"
+                  onClick={() => {
+                    const mineralsParam = buyMineralNodes
+                      .map((m) => `${m.typeId}:${Math.max(1, m.quantityNeeded - m.quantityAvailable)}`)
+                      .join(",");
+                    setLocation(`/mining?minerals=${encodeURIComponent(mineralsParam)}`);
+                  }}
+                >
+                  <Pickaxe className="h-3.5 w-3.5" /> Mine Minerals
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {`Send ${buyMineralNodes.length} raw mineral${buyMineralNodes.length !== 1 ? "s" : ""} to Mining Planner`}
               </TooltipContent>
             </Tooltip>
           )}
