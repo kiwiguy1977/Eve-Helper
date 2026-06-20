@@ -184,40 +184,76 @@ router.post("/projects/:id/generate-jobs", requireAuth, async (req, res) => {
         )
       );
 
-    const newJobs = manufactureNodes.map((node) => {
-      const characterId = node.assignedCharacterId!;
+    // Group nodes by character so each character's jobs share a single running
+    // inventory pool. This prevents two jobs that need the same material from
+    // both claiming the full on-hand quantity — the second job only sees what
+    // is left after the first job's allocation.
+    const nodesByChar = new Map<number, typeof manufactureNodes>();
+    for (const node of manufactureNodes) {
+      const cid = node.assignedCharacterId!;
+      if (!nodesByChar.has(cid)) nodesByChar.set(cid, []);
+      nodesByChar.get(cid)!.push(node);
+    }
+
+    const station = preferredStations[0] ?? null;
+    const stationId = station?.locationId ?? null;
+    const stationName = station?.locationName ?? null;
+
+    const newJobs: Array<{
+      projectId: string;
+      characterId: number;
+      characterName: string;
+      itemTypeId: number;
+      itemName: string;
+      quantity: number;
+      stationId: number | null;
+      stationName: string | null;
+      status: string;
+      materialSnapshot: MaterialSnapshotItem[];
+    }> = [];
+
+    for (const [characterId, nodes] of nodesByChar) {
       const characterName = characterNames.get(characterId) ?? `Character ${characterId}`;
-
-      const station = preferredStations[0] ?? null;
-      const stationId = station?.locationId ?? null;
-      const stationName = station?.locationName ?? null;
-
       const assetIndex = assetIndices.get(characterId) ?? {};
-      const locationInventory = stationId ? (assetIndex[stationId] ?? {}) : {};
+      const rawInventory = stationId ? (assetIndex[stationId] ?? {}) : {};
 
-      const materials: MaterialSnapshotItem[] = (node.children ?? []).map((child) => ({
-        typeId: child.typeId,
-        typeName: child.typeName,
-        needed: child.quantityNeeded,
-        available: locationInventory[child.typeId] ?? 0,
-      }));
+      // Mutable running inventory — each job consumes from it in order so that
+      // combined demand across jobs never double-counts available stock.
+      const runningInventory = new Map<number, number>(
+        Object.entries(rawInventory).map(([k, v]) => [parseInt(k), v as number])
+      );
 
-      const allReady = materials.length === 0 || materials.every((m) => m.available >= m.needed);
-      const status = allReady && materials.length > 0 ? "ready" : "pending";
+      for (const node of nodes) {
+        const materials: MaterialSnapshotItem[] = (node.children ?? []).map((child) => {
+          const onHand = runningInventory.get(child.typeId) ?? 0;
+          const allocated = Math.min(onHand, child.quantityNeeded);
+          // Consume this allocation from the shared pool for subsequent jobs.
+          runningInventory.set(child.typeId, onHand - allocated);
+          return {
+            typeId: child.typeId,
+            typeName: child.typeName,
+            needed: child.quantityNeeded,
+            available: allocated,
+          };
+        });
 
-      return {
-        projectId: id,
-        characterId,
-        characterName,
-        itemTypeId: node.typeId,
-        itemName: node.typeName,
-        quantity: node.quantityNeeded,
-        stationId,
-        stationName,
-        status,
-        materialSnapshot: materials as unknown as MaterialSnapshotItem[],
-      };
-    });
+        const allReady = materials.length > 0 && materials.every((m) => m.available >= m.needed);
+        const status = allReady ? "ready" : "pending";
+
+        newJobs.push({
+          projectId: id,
+          characterId,
+          characterName,
+          itemTypeId: node.typeId,
+          itemName: node.typeName,
+          quantity: node.quantityNeeded,
+          stationId,
+          stationName,
+          status,
+          materialSnapshot: materials,
+        });
+      }
+    }
 
     const inserted = await db.insert(plannedJobsTable).values(newJobs).returning();
 
@@ -335,12 +371,13 @@ router.get("/projects/:id/shopping-list", requireAuth, async (req, res) => {
 
     const deficitMap = new Map<number, { typeName: string; totalNeeded: number; totalAvailable: number }>();
 
+    // Aggregate ALL materials across all jobs (not just deficit rows).
+    // This gives a complete picture so aggregate shortages are never missed —
+    // a material that is fine for Job A but short for Job B will still surface
+    // correctly because both jobs contribute to the totals.
     for (const job of jobs) {
       const snapshot = job.materialSnapshot as MaterialSnapshotItem[];
       for (const mat of snapshot) {
-        const deficit = mat.needed - mat.available;
-        if (deficit <= 0) continue;
-
         const existing = deficitMap.get(mat.typeId);
         if (existing) {
           existing.totalNeeded += mat.needed;
@@ -355,25 +392,24 @@ router.get("/projects/:id/shopping-list", requireAuth, async (req, res) => {
       }
     }
 
-    if (deficitMap.size === 0) {
-      return res.json({ items: [], totalEstimatedIsk: 0 });
-    }
-
     const prices = await getMarketPrices();
 
-    const items = [...deficitMap.entries()].map(([typeId, { typeName, totalNeeded, totalAvailable }]) => {
-      const deficit = totalNeeded - totalAvailable;
-      const unitPrice = prices.get(typeId) ?? 0;
-      return {
-        typeId,
-        typeName,
-        totalNeeded,
-        totalAvailable,
-        deficit,
-        estimatedIsk: deficit * unitPrice,
-        unitPrice,
-      };
-    });
+    // Filter to only items where aggregate demand exceeds aggregate supply.
+    const items = [...deficitMap.entries()]
+      .map(([typeId, { typeName, totalNeeded, totalAvailable }]) => {
+        const deficit = Math.max(0, totalNeeded - totalAvailable);
+        const unitPrice = prices.get(typeId) ?? 0;
+        return {
+          typeId,
+          typeName,
+          totalNeeded,
+          totalAvailable,
+          deficit,
+          estimatedIsk: deficit * unitPrice,
+          unitPrice,
+        };
+      })
+      .filter((item) => item.deficit > 0);
 
     items.sort((a, b) => b.estimatedIsk - a.estimatedIsk);
 

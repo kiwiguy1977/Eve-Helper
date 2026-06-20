@@ -167,16 +167,26 @@ export function PlannerDetail() {
   const currentBom = bomNodes ?? (project?.data?.bomNodes as BomNode[] | undefined) ?? [];
   const characters = characterList as Array<{ characterId: number; characterName: string }>;
 
-  function countManufactureNodes(nodes: BomNode[]): number {
-    let count = 0;
+  function collectManufactureAssignments(
+    nodes: BomNode[],
+    out: Map<number, { characterName: string; count: number }>
+  ): void {
     for (const n of nodes) {
-      if (n.decision === "manufacture" && n.assignedCharacterId !== null) count++;
-      count += countManufactureNodes(n.children);
+      if (n.decision === "manufacture" && n.assignedCharacterId !== null) {
+        const char = characters.find((c) => c.characterId === n.assignedCharacterId);
+        const name = char?.characterName ?? `Character ${n.assignedCharacterId}`;
+        const existing = out.get(n.assignedCharacterId);
+        if (existing) existing.count++;
+        else out.set(n.assignedCharacterId, { characterName: name, count: 1 });
+      }
+      collectManufactureAssignments(n.children, out);
     }
-    return count;
   }
 
-  const manufactureNodeCount = countManufactureNodes(currentBom);
+  const assignmentMap = new Map<number, { characterName: string; count: number }>();
+  collectManufactureAssignments(currentBom, assignmentMap);
+  const characterAssignments = [...assignmentMap.values()];
+  const manufactureNodeCount = characterAssignments.reduce((s, a) => s + a.count, 0);
   const hasManufactureNodes = manufactureNodeCount > 0;
 
   const handleGenerateJobs = () => {
@@ -411,6 +421,7 @@ export function PlannerDetail() {
         onConfirm={handleGenerateJobs}
         isPending={generateJobs.isPending}
         manufactureNodeCount={manufactureNodeCount}
+        characterAssignments={characterAssignments}
         settings={settings}
       />
     </div>
@@ -432,6 +443,7 @@ function GenerateJobsDialog({
   onConfirm,
   isPending,
   manufactureNodeCount,
+  characterAssignments,
   settings,
 }: {
   open: boolean;
@@ -439,6 +451,7 @@ function GenerateJobsDialog({
   onConfirm: () => void;
   isPending: boolean;
   manufactureNodeCount: number;
+  characterAssignments: Array<{ characterName: string; count: number }>;
   settings?: { tradeHubName?: string | null; preferredStations?: { category: string; locationId: number; locationName: string }[] | null } | null;
 }) {
   const station = settings?.preferredStations?.[0];
@@ -457,22 +470,37 @@ function GenerateJobsDialog({
                 planned job{manufactureNodeCount !== 1 ? "s" : ""} from the manufacture steps in this project.
                 Existing pending/ready jobs will be replaced.
               </p>
-              <div className="rounded-md bg-muted/40 border border-border p-3 space-y-1.5">
-                <div className="flex items-center gap-2 text-xs">
-                  <Building2 className="h-3.5 w-3.5 text-primary/70 shrink-0" />
-                  <span className="text-muted-foreground">Station:</span>
-                  <span className={station ? "text-foreground font-medium" : "italic text-muted-foreground/50"}>
-                    {station ? station.locationName : "None configured — set in Settings"}
-                  </span>
+
+              {/* Per-character breakdown */}
+              {characterAssignments.length > 0 && (
+                <div className="rounded-md bg-muted/40 border border-border p-3 space-y-1.5">
+                  <p className="text-xs font-medium text-foreground/70 mb-2">Character assignments</p>
+                  {characterAssignments.map((a) => (
+                    <div key={a.characterName} className="flex items-center gap-2 text-xs">
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-400 shrink-0" />
+                      <span className="text-foreground font-medium flex-1">{a.characterName}</span>
+                      <span className="text-muted-foreground">{a.count} job{a.count !== 1 ? "s" : ""}</span>
+                      <span className="text-border mx-1">·</span>
+                      <Building2 className="h-3 w-3 text-primary/60 shrink-0" />
+                      <span className={station ? "text-foreground/80 truncate max-w-[140px]" : "italic text-muted-foreground/50"}>
+                        {station ? station.locationName : "No station"}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <TrendingUp className="h-3.5 w-3.5 text-primary/70 shrink-0" />
-                  <span className="text-muted-foreground">Material check:</span>
-                  <span className="text-foreground">
-                    {station ? "Character assets will be checked at the configured station" : "Skipped (no station configured)"}
-                  </span>
-                </div>
+              )}
+
+              {/* Material check info */}
+              <div className="flex items-center gap-2 text-xs">
+                <TrendingUp className="h-3.5 w-3.5 text-primary/70 shrink-0" />
+                <span className="text-muted-foreground">Material check:</span>
+                <span className="text-foreground">
+                  {station
+                    ? "Assets checked per character — inventory reserved across jobs"
+                    : "Skipped (no station configured)"}
+                </span>
               </div>
+
               {!station && (
                 <p className="text-xs">
                   <Link href="/settings" className="text-primary hover:underline">

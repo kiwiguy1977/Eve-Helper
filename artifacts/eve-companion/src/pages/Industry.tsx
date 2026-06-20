@@ -301,18 +301,42 @@ function PlannedJobsTab() {
         </div>
       ) : (
         <div className="space-y-6">
-          {activeJobs.length > 0 && (
-            <div>
-              <h3 className="text-xs font-mono uppercase text-muted-foreground mb-3 tracking-wider">
-                Active Jobs ({activeJobs.length})
-              </h3>
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-                {activeJobs.map((job) => (
-                  <JobCard key={job.id} job={job} onStatusChange={refresh} />
+          {activeJobs.length > 0 && (() => {
+            // Group active jobs by character for clearer per-character views
+            const byChar = new Map<string, typeof activeJobs>();
+            for (const job of activeJobs) {
+              const key = job.characterName;
+              if (!byChar.has(key)) byChar.set(key, []);
+              byChar.get(key)!.push(job);
+            }
+            const isMultiChar = byChar.size > 1;
+            return (
+              <div className="space-y-5">
+                {[...byChar.entries()].map(([charName, charJobs]) => (
+                  <div key={charName}>
+                    {isMultiChar && (
+                      <h3 className="text-xs font-mono uppercase text-muted-foreground mb-2 tracking-wider flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-400 inline-block" />
+                        {charName}
+                        <span className="text-border">·</span>
+                        {charJobs.length} active
+                      </h3>
+                    )}
+                    {!isMultiChar && (
+                      <h3 className="text-xs font-mono uppercase text-muted-foreground mb-3 tracking-wider">
+                        Active Jobs ({activeJobs.length})
+                      </h3>
+                    )}
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                      {charJobs.map((job) => (
+                        <JobCard key={job.id} job={job} onStatusChange={refresh} />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
-            </div>
-          )}
+            );
+          })()}
           {completedJobs.length > 0 && (
             <div>
               <h3 className="text-xs font-mono uppercase text-muted-foreground mb-3 tracking-wider">
