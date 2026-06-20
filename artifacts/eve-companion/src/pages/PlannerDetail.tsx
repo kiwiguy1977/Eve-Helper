@@ -452,7 +452,7 @@ export function PlannerDetail() {
                     const mineralsParam = buyMineralNodes
                       .map((m) => `${m.typeId}:${Math.max(1, m.quantityNeeded - m.quantityAvailable)}`)
                       .join(",");
-                    setLocation(`/mining?minerals=${encodeURIComponent(mineralsParam)}`);
+                    setLocation(`/mining?minerals=${encodeURIComponent(mineralsParam)}&projectId=${project!.id}`);
                   }}
                 >
                   <Pickaxe className="h-3.5 w-3.5" /> Mine Minerals

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
-import { Pickaxe, Plus, Trash2, CheckCircle2, ChevronDown, ChevronRight, Loader2, AlertTriangle } from "lucide-react";
+import { Pickaxe, Plus, Trash2, CheckCircle2, ChevronDown, ChevronRight, Loader2, AlertTriangle, User } from "lucide-react";
 import {
   useGetMineralList,
   useGetMiningRecommendations,
@@ -9,6 +9,7 @@ import {
   useUpdateMiningAssignment,
   useDeleteMiningAssignment,
   useGetSettings,
+  useListCharacters,
   getGetMiningRecommendationsQueryKey,
 } from "@workspace/api-client-react";
 import type { MiningSystemRecommendation, MiningAssignment, OreRecommendation } from "@workspace/api-client-react";
@@ -23,11 +24,28 @@ interface MineralEntry {
   quantity: string;
 }
 
+interface AssignTarget {
+  system: MiningSystemRecommendation;
+  ore: OreRecommendation;
+}
+
 const STATUS_COLORS: Record<string, string> = {
   planned: "bg-muted text-muted-foreground",
   active: "bg-blue-500/20 text-blue-400 border-blue-500/30",
   complete: "bg-green-500/20 text-green-400 border-green-500/30",
 };
+
+const ORE_BAND_LABEL: Record<string, string> = {
+  highsec: "Highsec belts",
+  lowsec: "Lowsec belts · moon fields",
+  nullsec: "Nullsec belts · moon fields · anomalies",
+};
+
+function secBand(sec: number): string {
+  if (sec >= 0.5) return "highsec";
+  if (sec >= 0.1) return "lowsec";
+  return "nullsec";
+}
 
 function SecBadge({ sec }: { sec: number }) {
   const color =
@@ -57,6 +75,7 @@ function SystemCard({
   assigning: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const band = secBand(system.secStatus);
 
   return (
     <div className="border border-border rounded-lg overflow-hidden">
@@ -80,30 +99,35 @@ function SystemCard({
       </button>
 
       {expanded && (
-        <div className="border-t border-border divide-y divide-border">
-          {system.ores.map((ore) => (
-            <div key={`${ore.oreTypeId}-${ore.mineralTypeId}`} className="px-4 py-3 flex items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-foreground">{ore.oreName}</span>
-                  <span className="text-xs text-muted-foreground">→ {ore.mineralName}</span>
+        <div className="border-t border-border">
+          <div className="px-4 py-1.5 text-xs text-muted-foreground bg-secondary/30">
+            {ORE_BAND_LABEL[band]}
+          </div>
+          <div className="divide-y divide-border">
+            {system.ores.map((ore) => (
+              <div key={`${ore.oreTypeId}-${ore.mineralTypeId}`} className="px-4 py-3 flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-foreground">{ore.oreName}</span>
+                    <span className="text-xs text-muted-foreground">→ {ore.mineralName}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    {ore.mineralPerHour.toLocaleString()} {ore.mineralName}/hr · {ore.unitsPerHour.toLocaleString()} units/hr · {ore.hoursNeeded}h needed
+                  </div>
                 </div>
-                <div className="text-xs text-muted-foreground mt-0.5">
-                  {ore.mineralPerHour.toLocaleString()} {ore.mineralName}/hr · {ore.unitsPerHour.toLocaleString()} units/hr · {ore.hoursNeeded}h needed
-                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onAssign(ore)}
+                  disabled={assigning}
+                  className="flex-shrink-0"
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Assign
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onAssign(ore)}
-                disabled={assigning}
-                className="flex-shrink-0"
-              >
-                <Plus className="h-3 w-3 mr-1" />
-                Assign
-              </Button>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -134,59 +158,65 @@ function AssignmentRow({
     <div className="flex items-center gap-3 py-3 px-4 border border-border rounded-lg">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium text-sm text-foreground">{assignment.oreName}</span>
-          <span className="text-muted-foreground text-xs">→ {assignment.mineralName}</span>
+          <span className="text-sm font-medium text-foreground">{assignment.oreName}</span>
+          <span className="text-xs text-muted-foreground">→ {assignment.mineralName}</span>
+          <span className="text-xs text-muted-foreground">in {assignment.systemName}</span>
           {assignment.characterName && (
-            <Badge variant="outline" className="text-xs">{assignment.characterName}</Badge>
+            <span className="text-xs text-muted-foreground flex items-center gap-0.5">
+              <User className="h-3 w-3" />{assignment.characterName}
+            </span>
           )}
-          <span className={`text-xs px-1.5 py-0.5 rounded border font-medium ${STATUS_COLORS[assignment.status] ?? STATUS_COLORS.planned}`}>
+          <Badge
+            variant="outline"
+            className={`text-xs border ${STATUS_COLORS[assignment.status] ?? ""}`}
+          >
             {assignment.status}
-          </span>
+          </Badge>
         </div>
-        <div className="text-xs text-muted-foreground mt-1">{assignment.systemName}</div>
-        <div className="mt-2 flex items-center gap-2">
-          <div className="flex-1">
-            <ProgressBar done={assignment.quantityDone} total={assignment.quantityTarget} />
+        <div className="mt-1.5 space-y-1">
+          <ProgressBar done={assignment.quantityDone} total={assignment.quantityTarget} />
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            {editQty ? (
+              <input
+                className="w-24 bg-background border border-border rounded px-1 py-0.5 text-xs text-foreground"
+                value={localQty}
+                autoFocus
+                onChange={(e) => setLocalQty(e.target.value)}
+                onBlur={handleQtyBlur}
+                onKeyDown={(e) => { if (e.key === "Enter") handleQtyBlur(); }}
+              />
+            ) : (
+              <button
+                className="hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+                onClick={() => { setLocalQty(String(assignment.quantityDone)); setEditQty(true); }}
+              >
+                {assignment.quantityDone.toLocaleString()}
+              </button>
+            )}
+            <span>/ {assignment.quantityTarget.toLocaleString()} units</span>
           </div>
-          {editQty ? (
-            <Input
-              className="h-6 w-24 text-xs px-1"
-              value={localQty}
-              onChange={(e) => setLocalQty(e.target.value)}
-              onBlur={handleQtyBlur}
-              onKeyDown={(e) => e.key === "Enter" && handleQtyBlur()}
-              autoFocus
-            />
-          ) : (
-            <button
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              onClick={() => setEditQty(true)}
-              title="Click to edit quantity done"
-            >
-              {assignment.quantityDone.toLocaleString()} / {assignment.quantityTarget.toLocaleString()}
-            </button>
-          )}
         </div>
       </div>
+
       <div className="flex items-center gap-1 flex-shrink-0">
-        {assignment.status !== "active" && (
+        {assignment.status === "planned" && (
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7"
-            title="Set active"
+            className="h-7 w-7 text-blue-400 hover:text-blue-300"
+            title="Mark active"
             onClick={() => onUpdate(assignment.id, "active")}
           >
-            <Pickaxe className="h-3.5 w-3.5 text-blue-400" />
+            <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         )}
         {assignment.status !== "complete" && (
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7"
+            className="h-7 w-7 text-green-400 hover:text-green-300"
             title="Mark complete"
-            onClick={() => onUpdate(assignment.id, "complete", assignment.quantityTarget)}
+            onClick={() => onUpdate(assignment.id, "complete")}
           >
             <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />
           </Button>
@@ -204,6 +234,112 @@ function AssignmentRow({
   );
 }
 
+function AssignDialog({
+  target,
+  mineralEntries,
+  projectId,
+  onConfirm,
+  onCancel,
+}: {
+  target: AssignTarget;
+  mineralEntries: MineralEntry[];
+  projectId: string | null;
+  onConfirm: (characterId: number | null, characterName: string | null, quantityTarget: number) => void;
+  onCancel: () => void;
+}) {
+  const { data: characters = [] } = useListCharacters();
+  const { ore, system } = target;
+
+  const defaultQty = mineralEntries.find((e) => e.typeId === ore.mineralTypeId);
+  const [quantity, setQuantity] = useState(defaultQty?.quantity ?? "10000");
+  const [selectedCharId, setSelectedCharId] = useState<string>(characters[0] ? String(characters[0].characterId) : "");
+
+  useEffect(() => {
+    if (characters.length && !selectedCharId) {
+      setSelectedCharId(String(characters[0].characterId));
+    }
+  }, [characters, selectedCharId]);
+
+  const selectedChar = characters.find((c) => String(c.characterId) === selectedCharId);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onCancel}>
+      <div
+        className="bg-background border border-border rounded-xl p-6 w-full max-w-sm space-y-4 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div>
+          <h3 className="font-semibold text-foreground">Assign Mining Task</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {ore.oreName} → {ore.mineralName} in {system.systemName}
+          </p>
+          {projectId && (
+            <p className="text-xs text-blue-400 mt-1">Linked to project · BOM will update on completion</p>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          {characters.length > 0 && (
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Assigned character</label>
+              <select
+                className="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground"
+                value={selectedCharId}
+                onChange={(e) => setSelectedCharId(e.target.value)}
+              >
+                <option value="">— None (unassigned) —</option>
+                {characters.map((c) => (
+                  <option key={c.characterId} value={String(c.characterId)}>
+                    {c.characterName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">
+              Target quantity ({ore.mineralName})
+            </label>
+            <Input
+              type="number"
+              min={1}
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              className="w-full"
+            />
+            {ore.hoursNeeded > 0 && (
+              <p className="text-xs text-muted-foreground">
+                ~{ore.hoursNeeded}h with a Retriever-class ship
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex gap-2 pt-1">
+          <Button variant="outline" className="flex-1" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            className="flex-1"
+            onClick={() => {
+              const qty = parseInt(quantity, 10);
+              if (!qty || qty < 1) return;
+              onConfirm(
+                selectedChar ? selectedChar.characterId : null,
+                selectedChar ? selectedChar.characterName : null,
+                qty
+              );
+            }}
+          >
+            Create Assignment
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Mining() {
   const [, setLocation] = useLocation();
   const search = useSearch();
@@ -214,11 +350,14 @@ export function Mining() {
 
   const [mineralEntries, setMineralEntries] = useState<MineralEntry[]>([]);
   const [urlParamsApplied, setUrlParamsApplied] = useState(false);
+  const [projectId, setProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     if (urlParamsApplied || !minerals.length) return;
     const params = new URLSearchParams(search);
     const mineralsParam = params.get("minerals");
+    const pid = params.get("projectId");
+    if (pid) setProjectId(pid);
     if (!mineralsParam) { setUrlParamsApplied(true); return; }
     const entries: MineralEntry[] = [];
     for (const part of mineralsParam.split(",")) {
@@ -232,12 +371,15 @@ export function Mining() {
     if (entries.length) setMineralEntries(entries);
     setUrlParamsApplied(true);
   }, [search, minerals, urlParamsApplied]);
+
   const [searched, setSearched] = useState(false);
   const [recommendParams, setRecommendParams] = useState<{
     fromSystemId: number;
     minerals: string;
     maxJumps: number;
   } | null>(null);
+
+  const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
 
   const { data: recommendations = [], isFetching: loadingRec } = useGetMiningRecommendations(
     recommendParams ?? { fromSystemId: 0, minerals: "" },
@@ -298,24 +440,34 @@ export function Mining() {
     setSearched(true);
   }, [settings, mineralEntries, toast]);
 
-  const handleAssign = useCallback(
-    async (system: MiningSystemRecommendation, ore: OreRecommendation) => {
-      const qty = mineralEntries.find((e) => e.typeId === ore.mineralTypeId);
+  const handleConfirmAssign = useCallback(
+    async (
+      system: MiningSystemRecommendation,
+      ore: OreRecommendation,
+      characterId: number | null,
+      characterName: string | null,
+      quantityTarget: number
+    ) => {
       await createAssignment.mutateAsync({
         data: {
+          projectId: projectId ?? undefined,
+          characterId: characterId ?? undefined,
+          characterName: characterName ?? undefined,
           systemId: system.systemId,
           systemName: system.systemName,
           oreTypeId: ore.oreTypeId,
           oreName: ore.oreName,
           mineralTypeId: ore.mineralTypeId,
           mineralName: ore.mineralName,
-          quantityTarget: parseInt(qty?.quantity ?? "1000", 10),
+          quantityTarget,
         },
       });
+      setAssignTarget(null);
       await refetchAssignments();
-      toast({ title: "Assignment created", description: `Mining ${ore.oreName} in ${system.systemName}` });
+      const charSuffix = characterName ? ` for ${characterName}` : "";
+      toast({ title: "Assignment created", description: `Mining ${ore.oreName} in ${system.systemName}${charSuffix}` });
     },
-    [mineralEntries, createAssignment, refetchAssignments, toast]
+    [projectId, createAssignment, refetchAssignments, toast]
   );
 
   const handleUpdate = useCallback(
@@ -339,6 +491,18 @@ export function Mining() {
 
   return (
     <div className="space-y-8">
+      {assignTarget && (
+        <AssignDialog
+          target={assignTarget}
+          mineralEntries={mineralEntries}
+          projectId={projectId}
+          onConfirm={(charId, charName, qty) =>
+            handleConfirmAssign(assignTarget.system, assignTarget.ore, charId, charName, qty)
+          }
+          onCancel={() => setAssignTarget(null)}
+        />
+      )}
+
       <div>
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Pickaxe className="h-6 w-6 text-primary" />
@@ -347,6 +511,12 @@ export function Mining() {
         <p className="text-muted-foreground text-sm mt-1">
           Plan asteroid belt mining to source raw minerals for your production projects.
         </p>
+        {projectId && (
+          <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
+            <Pickaxe className="h-3 w-3" />
+            Linked to project — completing assignments will update BOM inventory automatically
+          </div>
+        )}
       </div>
 
       {!settings?.homeSystemId && (
@@ -445,7 +615,7 @@ export function Mining() {
                 <SystemCard
                   key={sys.systemId}
                   system={sys}
-                  onAssign={(ore) => handleAssign(sys, ore)}
+                  onAssign={(ore) => setAssignTarget({ system: sys, ore })}
                   assigning={createAssignment.isPending}
                 />
               ))}

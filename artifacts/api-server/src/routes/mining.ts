@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { db, miningAssignmentsTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { db, miningAssignmentsTable, projectsTable } from "@workspace/db";
+import type { BomNode, ProjectData } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { logger } from "../lib/logger";
 import { recommendSystems } from "../lib/mining-recommender";
@@ -9,8 +10,25 @@ import { MINERAL_NAMES, MINERAL_IDS } from "../lib/ore-sde";
 
 const router = Router();
 
+const VALID_STATUSES = new Set(["planned", "active", "complete"]);
+
 function sessionCharIds(req: Express.Request): number[] {
   return (req.session as { characterIds?: number[] }).characterIds ?? [];
+}
+
+function updateBomNodeQty(nodes: BomNode[], mineralTypeId: number, quantityAdded: number): BomNode[] {
+  return nodes.map((n) => {
+    if (n.typeId === mineralTypeId) {
+      return {
+        ...n,
+        quantityAvailable: Math.min(n.quantityNeeded, n.quantityAvailable + quantityAdded),
+      };
+    }
+    if (n.children.length > 0) {
+      return { ...n, children: updateBomNodeQty(n.children, mineralTypeId, quantityAdded) };
+    }
+    return n;
+  });
 }
 
 router.get("/mining/minerals", requireAuth, (_req, res) => {
@@ -60,13 +78,7 @@ router.get("/mining/assignments", requireAuth, async (req, res) => {
     const rows = await db
       .select()
       .from(miningAssignmentsTable)
-      .where(
-        projectId
-          ? and(
-              eq(miningAssignmentsTable.projectId, projectId),
-            )
-          : undefined
-      );
+      .where(projectId ? eq(miningAssignmentsTable.projectId, projectId) : undefined);
 
     const owned = rows.filter((r) => {
       const owners = r.ownerCharacterIds as number[];
@@ -98,6 +110,9 @@ router.post("/mining/assignments", requireAuth, async (req, res) => {
 
   if (!body.systemId || !body.oreTypeId || !body.mineralTypeId || !body.quantityTarget) {
     return res.status(400).json({ error: "systemId, oreTypeId, mineralTypeId, quantityTarget are required" });
+  }
+  if (body.quantityTarget < 1) {
+    return res.status(400).json({ error: "quantityTarget must be >= 1" });
   }
 
   try {
@@ -144,6 +159,17 @@ router.patch("/mining/assignments/:id", requireAuth, async (req, res) => {
 
   const body = req.body as { status?: string; quantityDone?: number };
 
+  if (body.status !== undefined && !VALID_STATUSES.has(body.status)) {
+    return res.status(400).json({ error: `status must be one of: ${[...VALID_STATUSES].join(", ")}` });
+  }
+  if (body.quantityDone !== undefined) {
+    const qd = Number(body.quantityDone);
+    if (!Number.isInteger(qd) || qd < 0) {
+      return res.status(400).json({ error: "quantityDone must be a non-negative integer" });
+    }
+    body.quantityDone = qd;
+  }
+
   const updates: Partial<typeof existing> = { updatedAt: new Date() };
   if (body.status !== undefined) updates.status = body.status;
   if (body.quantityDone !== undefined) updates.quantityDone = body.quantityDone;
@@ -154,6 +180,41 @@ router.patch("/mining/assignments/:id", requireAuth, async (req, res) => {
       .set(updates)
       .where(eq(miningAssignmentsTable.id, id))
       .returning();
+
+    const isCompletingNow = body.status === "complete" && existing.status !== "complete";
+    const projectId = existing.projectId;
+
+    if (isCompletingNow && projectId) {
+      const quantityMined = body.quantityDone ?? existing.quantityDone ?? existing.quantityTarget;
+      if (quantityMined > 0) {
+        const [project] = await db
+          .select()
+          .from(projectsTable)
+          .where(eq(projectsTable.id, projectId));
+
+        if (project) {
+          const projectOwners = project.ownerCharacterIds as number[];
+          const canAccess = projectOwners.some((oid) => charIds.includes(oid));
+          if (canAccess) {
+            const data = project.data as ProjectData;
+            const updatedBom = updateBomNodeQty(
+              data.bomNodes,
+              existing.mineralTypeId as number,
+              quantityMined
+            );
+            await db
+              .update(projectsTable)
+              .set({ data: { ...data, bomNodes: updatedBom } as unknown as ProjectData, updatedAt: new Date() })
+              .where(eq(projectsTable.id, projectId));
+            logger.info(
+              { projectId, mineralTypeId: existing.mineralTypeId, quantityMined },
+              "BOM inventory updated from mining completion"
+            );
+          }
+        }
+      }
+    }
+
     return res.json(updated);
   } catch (err) {
     logger.error({ err }, "Failed to update mining assignment");
@@ -179,7 +240,7 @@ router.delete("/mining/assignments/:id", requireAuth, async (req, res) => {
 
   try {
     await db.delete(miningAssignmentsTable).where(eq(miningAssignmentsTable.id, id));
-    return res.json({ ok: true });
+    return res.json({ success: true });
   } catch (err) {
     logger.error({ err }, "Failed to delete mining assignment");
     return res.status(500).json({ error: "Failed to delete assignment" });
