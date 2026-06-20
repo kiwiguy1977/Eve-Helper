@@ -261,6 +261,7 @@ export function PlannerDetail() {
     if (!project) return;
     if (isDirty) {
       // Auto-save BOM first so the server uses the latest PI node assignments.
+      // Preserve piPlan so saving doesn't wipe an existing generated plan.
       updateProject.mutate(
         {
           id: project.id,
@@ -269,6 +270,7 @@ export function PlannerDetail() {
               bomNodes: currentBom,
               notes: project.data?.notes ?? "",
               inventorySynced: project.data?.inventorySynced ?? false,
+              ...(project.data?.piPlan !== undefined ? { piPlan: project.data.piPlan } : {}),
             },
           },
         },
@@ -348,6 +350,8 @@ export function PlannerDetail() {
             bomNodes: currentBom,
             notes: project.data?.notes ?? "",
             inventorySynced: project.data?.inventorySynced ?? false,
+            // Preserve piPlan so a manual BOM save never wipes a generated plan.
+            ...(project.data?.piPlan !== undefined ? { piPlan: project.data.piPlan } : {}),
           },
         },
       },
