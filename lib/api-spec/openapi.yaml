@@ -1954,7 +1954,7 @@ components:
 
     OreRecommendation:
       type: object
-      required: [oreTypeId, oreName, mineralTypeId, mineralName, mineralPerHour, unitsPerHour, hoursNeeded]
+      required: [oreTypeId, oreName, mineralTypeId, mineralName, mineralPerHour, unitsPerHour, hoursNeeded, iskPerUnit, iskPerHour, mineralBuyPrice, sessionIsk]
       properties:
         oreTypeId:
           type: integer
@@ -1970,6 +1970,18 @@ components:
           type: integer
         hoursNeeded:
           type: number
+        iskPerUnit:
+          type: number
+          description: Jita sell price per unit of ore (ISK)
+        iskPerHour:
+          type: number
+          description: Estimated ISK per hour from selling mined ore at Jita sell price
+        mineralBuyPrice:
+          type: number
+          description: Jita sell price per unit of the mineral (ISK) — what you would pay to buy the mineral directly
+        sessionIsk:
+          type: number
+          description: Estimated total ISK from selling ore mined for the full session (iskPerHour × hoursNeeded)
 
     MiningSystemRecommendation:
       type: object

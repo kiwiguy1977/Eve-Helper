@@ -1,5 +1,6 @@
 import { logger } from "./logger";
 import { getAvailableOres, estimateMineralsPerHour, MINERAL_NAMES, OreInfo, estimateUnitsPerHour } from "./ore-sde";
+import { getJitaPrices } from "./jita-prices";
 
 const ESI_BASE = "https://esi.evetech.net/latest";
 
@@ -58,6 +59,10 @@ export interface OreRecommendation {
   mineralPerHour: number;
   unitsPerHour: number;
   hoursNeeded: number;
+  iskPerUnit: number;
+  iskPerHour: number;
+  mineralBuyPrice: number;
+  sessionIsk: number;
 }
 
 export interface SystemRecommendation {
@@ -115,6 +120,10 @@ export async function recommendSystems(
             mineralPerHour,
             unitsPerHour: estimateUnitsPerHour(ore),
             hoursNeeded: Math.round(hoursNeeded * 10) / 10,
+            iskPerUnit: 0,
+            iskPerHour: 0,
+            mineralBuyPrice: 0,
+            sessionIsk: 0,
           });
         }
       }
@@ -161,6 +170,26 @@ export async function recommendSystems(
 
   results.sort((a, b) => systemScore(b) - systemScore(a));
 
-  logger.info({ fromSystemId, resultsCount: results.length }, "Mining recommendation complete");
-  return results.slice(0, 15);
+  const top = results.slice(0, 15);
+
+  // Fetch Jita prices for all ore and mineral type IDs that appear in results
+  const oreTypeIds = [...new Set(top.flatMap((r) => r.ores.map((o) => o.oreTypeId)))];
+  const mineralTypeIds = [...new Set(top.flatMap((r) => r.ores.map((o) => o.mineralTypeId)))];
+  const allTypeIds = [...new Set([...oreTypeIds, ...mineralTypeIds])];
+
+  const prices = await getJitaPrices(allTypeIds);
+
+  for (const sys of top) {
+    for (const ore of sys.ores) {
+      const orePrice = prices.get(ore.oreTypeId);
+      const mineralPrice = prices.get(ore.mineralTypeId);
+      ore.iskPerUnit = orePrice ? Math.round(orePrice.sellMin * 100) / 100 : 0;
+      ore.iskPerHour = Math.round(ore.iskPerUnit * ore.unitsPerHour);
+      ore.mineralBuyPrice = mineralPrice ? Math.round(mineralPrice.sellMin * 100) / 100 : 0;
+      ore.sessionIsk = Math.round(ore.iskPerHour * ore.hoursNeeded);
+    }
+  }
+
+  logger.info({ fromSystemId, resultsCount: top.length }, "Mining recommendation complete");
+  return top;
 }

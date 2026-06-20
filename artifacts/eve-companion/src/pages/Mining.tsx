@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
-import { Pickaxe, Plus, Trash2, CheckCircle2, ChevronDown, ChevronRight, Loader2, AlertTriangle, User } from "lucide-react";
+import { Pickaxe, Plus, Trash2, CheckCircle2, ChevronDown, ChevronRight, Loader2, AlertTriangle, User, TrendingUp } from "lucide-react";
 import {
   useGetMineralList,
   useGetMiningRecommendations,
@@ -104,16 +104,53 @@ function SystemCard({
             {ORE_BAND_LABEL[band]}
           </div>
           <div className="divide-y divide-border">
-            {system.ores.map((ore) => (
-              <div key={`${ore.oreTypeId}-${ore.mineralTypeId}`} className="px-4 py-3 flex items-center gap-3">
+            {system.ores.map((ore) => {
+              const mineralBuyTotal = Math.round(ore.mineralBuyPrice * ore.mineralPerHour);
+              const hasPrice = ore.iskPerUnit > 0;
+              const mineBuyRatio = ore.iskPerHour > 0 && mineralBuyTotal > 0
+                ? mineralBuyTotal / ore.iskPerHour
+                : null;
+              return (
+              <div key={`${ore.oreTypeId}-${ore.mineralTypeId}`} className="px-4 py-3 flex items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium text-foreground">{ore.oreName}</span>
                     <span className="text-xs text-muted-foreground">→ {ore.mineralName}</span>
+                    {hasPrice && (
+                      <span className="text-xs text-muted-foreground font-mono">
+                        {ore.iskPerUnit.toLocaleString(undefined, { maximumFractionDigits: 2 })} ISK/unit
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {ore.mineralPerHour.toLocaleString()} {ore.mineralName}/hr · {ore.unitsPerHour.toLocaleString()} units/hr · {ore.hoursNeeded}h needed
                   </div>
+                  {hasPrice && (
+                    <div className="flex items-center gap-3 mt-1 flex-wrap">
+                      <span className="text-xs text-amber-400 font-mono">
+                        ≈ {ore.iskPerHour.toLocaleString()} ISK/hr
+                      </span>
+                      {ore.sessionIsk > 0 && (
+                        <span className="text-xs text-primary font-mono font-medium">
+                          Session: {ore.sessionIsk.toLocaleString()} ISK
+                        </span>
+                      )}
+                      {mineBuyRatio !== null && ore.mineralBuyPrice > 0 && (
+                        <span
+                          className={`flex items-center gap-0.5 text-xs font-mono ${
+                            mineBuyRatio >= 1 ? "text-green-400" : "text-red-400"
+                          }`}
+                          title={`Mineral market value: ${mineralBuyTotal.toLocaleString()} ISK/hr · Raw ore sell: ${ore.iskPerHour.toLocaleString()} ISK/hr`}
+                        >
+                          <TrendingUp className="h-3 w-3" />
+                          Mine vs buy: {mineBuyRatio.toFixed(2)}×
+                          {mineBuyRatio >= 1
+                            ? ` (refining nets more than selling raw ore)`
+                            : ` (selling raw ore earns more)`}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <Button
                   size="sm"
@@ -126,7 +163,8 @@ function SystemCard({
                   Assign
                 </Button>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

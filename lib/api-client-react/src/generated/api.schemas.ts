@@ -550,6 +550,14 @@ export interface OreRecommendation {
   mineralPerHour: number;
   unitsPerHour: number;
   hoursNeeded: number;
+  /** Jita sell price per unit of ore (ISK) */
+  iskPerUnit: number;
+  /** Estimated ISK per hour from selling mined ore at Jita sell price */
+  iskPerHour: number;
+  /** Jita sell price per unit of the mineral (ISK) — what you would pay to buy the mineral directly */
+  mineralBuyPrice: number;
+  /** Estimated total ISK from selling ore mined for the full session (iskPerHour × hoursNeeded) */
+  sessionIsk: number;
 }
 
 export interface MiningSystemRecommendation {

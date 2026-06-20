@@ -1187,7 +1187,11 @@ export const GetMiningRecommendationsResponseItem = zod.object({
   "mineralName": zod.string(),
   "mineralPerHour": zod.number(),
   "unitsPerHour": zod.number(),
-  "hoursNeeded": zod.number()
+  "hoursNeeded": zod.number(),
+  "iskPerUnit": zod.number().describe('Jita sell price per unit of ore (ISK)'),
+  "iskPerHour": zod.number().describe('Estimated ISK per hour from selling mined ore at Jita sell price'),
+  "mineralBuyPrice": zod.number().describe('Jita sell price per unit of the mineral (ISK) — what you would pay to buy the mineral directly'),
+  "sessionIsk": zod.number().describe('Estimated total ISK from selling ore mined for the full session (iskPerHour × hoursNeeded)')
 }))
 })
 export const GetMiningRecommendationsResponse = zod.array(GetMiningRecommendationsResponseItem)
