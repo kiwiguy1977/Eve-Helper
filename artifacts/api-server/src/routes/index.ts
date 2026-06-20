@@ -11,6 +11,7 @@ import blueprintsRouter from "./blueprints";
 import projectsRouter from "./projects";
 import settingsRouter from "./settings";
 import plannedJobsRouter from "./planned-jobs";
+import piPlanRouter from "./pi-plan";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(blueprintsRouter);
 router.use(projectsRouter);
 router.use(settingsRouter);
 router.use(plannedJobsRouter);
+router.use(piPlanRouter);
 
 export default router;

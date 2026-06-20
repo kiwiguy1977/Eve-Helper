@@ -16,6 +16,7 @@ export interface ProjectData {
   bomNodes: BomNode[];
   notes: string;
   inventorySynced: boolean;
+  piPlan?: Record<string, unknown>;
 }
 
 export const projectsTable = pgTable("projects", {

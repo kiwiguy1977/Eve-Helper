@@ -584,6 +584,61 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /projects/{id}/pi-plan:
+    post:
+      operationId: generatePiPlan
+      tags: [planner]
+      summary: Generate a PI optimizer plan from PI-marked BOM nodes and save it to the project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cycleDuration]
+              properties:
+                cycleDuration:
+                  type: integer
+                  enum: [1, 3, 5, 7, 14]
+      responses:
+        "200":
+          description: Generated PI plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PiPlan"
+        "400":
+          description: No PI nodes found or invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+    get:
+      operationId: getPiPlan
+      tags: [planner]
+      summary: Get the saved PI plan for a project (null if none)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: PI plan or null
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/PiPlan"
+                  - type: "null"
+
   /projects/{id}/generate-jobs:
     post:
       operationId: generatePlannedJobs
@@ -1267,6 +1322,153 @@ components:
           items:
             $ref: "#/components/schemas/BomNode"
 
+    PiTargetProduct:
+      type: object
+      required: [typeId, typeName, quantity, tier, outputPerCycle, cyclesNeeded]
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        quantity:
+          type: integer
+        tier:
+          type: integer
+        outputPerCycle:
+          type: integer
+        cyclesNeeded:
+          type: integer
+
+    PiPlanetAssignment:
+      type: object
+      required: [planetType, role, extractorHeads, basicFactories, advancedFactories, highTechFactories, ccuLevel, outputTypeId, outputTypeName, outputPerCycle]
+      properties:
+        planetType:
+          type: string
+        role:
+          type: string
+          enum: [extraction, processing, mixed]
+        extractedResource:
+          type: ["object", "null"]
+          properties:
+            typeId:
+              type: integer
+            typeName:
+              type: string
+        p1Product:
+          type: ["object", "null"]
+          properties:
+            typeId:
+              type: integer
+            typeName:
+              type: string
+        extractorHeads:
+          type: integer
+        basicFactories:
+          type: integer
+        advancedFactories:
+          type: integer
+        highTechFactories:
+          type: integer
+        ccuLevel:
+          type: integer
+        outputTypeId:
+          type: integer
+        outputTypeName:
+          type: string
+        outputPerCycle:
+          type: integer
+
+    PiCharacterPlan:
+      type: object
+      required: [characterId, characterName, planets]
+      properties:
+        characterId:
+          type: integer
+        characterName:
+          type: string
+        planets:
+          type: array
+          items:
+            $ref: "#/components/schemas/PiPlanetAssignment"
+
+    PiTransfer:
+      type: object
+      required: [fromCharacterId, fromCharacterName, toCharacterId, toCharacterName, typeId, typeName, quantityPerCycle]
+      properties:
+        fromCharacterId:
+          type: integer
+        fromCharacterName:
+          type: string
+        toCharacterId:
+          type: integer
+        toCharacterName:
+          type: string
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        quantityPerCycle:
+          type: integer
+
+    PiNearbySystem:
+      type: object
+      required: [systemId, systemName, planetTypes]
+      properties:
+        systemId:
+          type: integer
+        systemName:
+          type: string
+        planetTypes:
+          type: array
+          items:
+            type: string
+
+    PiSystemCheck:
+      type: object
+      required: [homeSystemId, homeSystemName, availablePlanetTypes, missingPlanetTypes, nearbySystemSuggestions]
+      properties:
+        homeSystemId:
+          type: ["integer", "null"]
+        homeSystemName:
+          type: ["string", "null"]
+        availablePlanetTypes:
+          type: array
+          items:
+            type: string
+        missingPlanetTypes:
+          type: array
+          items:
+            type: string
+        nearbySystemSuggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PiNearbySystem"
+
+    PiPlan:
+      type: object
+      required: [generatedAt, cycleDuration, targetProducts, characterPlans, transfers, systemCheck]
+      properties:
+        generatedAt:
+          type: string
+        cycleDuration:
+          type: integer
+          enum: [1, 3, 5, 7, 14]
+        targetProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PiTargetProduct"
+        characterPlans:
+          type: array
+          items:
+            $ref: "#/components/schemas/PiCharacterPlan"
+        transfers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PiTransfer"
+        systemCheck:
+          $ref: "#/components/schemas/PiSystemCheck"
+
     ProjectData:
       type: object
       required: [bomNodes, notes, inventorySynced]
@@ -1279,6 +1481,10 @@ components:
           type: string
         inventorySynced:
           type: boolean
+        piPlan:
+          oneOf:
+            - $ref: "#/components/schemas/PiPlan"
+            - type: "null"
 
     ProjectSummary:
       type: object

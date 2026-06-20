@@ -36,12 +36,14 @@ import type {
   EveCallbackParams,
   EveLoginParams,
   GenerateJobsResult,
+  GeneratePiPlanBody,
   GetBlueprintMaterialsParams,
   HealthStatus,
   IndustryJob,
   IndustrySummary,
   LoyaltyEntry,
   MarketOrder,
+  PiPlan,
   PiSummary,
   PlannedJob,
   Project,
@@ -2237,6 +2239,155 @@ export const useDeleteProject = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getDeleteProjectMutationOptions(options));
     }
+
+export const getGeneratePiPlanUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/pi-plan`
+}
+
+/**
+ * @summary Generate a PI optimizer plan from PI-marked BOM nodes and save it to the project
+ */
+export const generatePiPlan = async (id: string,
+    generatePiPlanBody: GeneratePiPlanBody, options?: RequestInit): Promise<PiPlan> => {
+
+  return customFetch<PiPlan>(getGeneratePiPlanUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      generatePiPlanBody,)
+  }
+);}
+
+
+
+
+export const getGeneratePiPlanMutationOptions = <TError = ErrorType<SuccessResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generatePiPlan>>, TError,{id: string;data: BodyType<GeneratePiPlanBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generatePiPlan>>, TError,{id: string;data: BodyType<GeneratePiPlanBody>}, TContext> => {
+
+const mutationKey = ['generatePiPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generatePiPlan>>, {id: string;data: BodyType<GeneratePiPlanBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  generatePiPlan(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneratePiPlanMutationResult = NonNullable<Awaited<ReturnType<typeof generatePiPlan>>>
+    export type GeneratePiPlanMutationBody = BodyType<GeneratePiPlanBody>
+    export type GeneratePiPlanMutationError = ErrorType<SuccessResponse>
+
+    /**
+ * @summary Generate a PI optimizer plan from PI-marked BOM nodes and save it to the project
+ */
+export const useGeneratePiPlan = <TError = ErrorType<SuccessResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generatePiPlan>>, TError,{id: string;data: BodyType<GeneratePiPlanBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generatePiPlan>>,
+        TError,
+        {id: string;data: BodyType<GeneratePiPlanBody>},
+        TContext
+      > => {
+      return useMutation(getGeneratePiPlanMutationOptions(options));
+    }
+
+export const getGetPiPlanUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/pi-plan`
+}
+
+/**
+ * @summary Get the saved PI plan for a project (null if none)
+ */
+export const getPiPlan = async (id: string, options?: RequestInit): Promise<PiPlan | null> => {
+
+  return customFetch<PiPlan | null>(getGetPiPlanUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPiPlanQueryKey = (id: string,) => {
+    return [
+    `/api/projects/${id}/pi-plan`
+    ] as const;
+    }
+
+
+export const getGetPiPlanQueryOptions = <TData = Awaited<ReturnType<typeof getPiPlan>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPiPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPiPlanQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPiPlan>>> = ({ signal }) => getPiPlan(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPiPlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPiPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getPiPlan>>>
+export type GetPiPlanQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the saved PI plan for a project (null if none)
+ */
+
+export function useGetPiPlan<TData = Awaited<ReturnType<typeof getPiPlan>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPiPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPiPlanQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGeneratePlannedJobsUrl = (id: string,) => {
 

@@ -230,10 +230,114 @@ export interface BlueprintMaterials {
   materials: BomNode[];
 }
 
+export interface PiTargetProduct {
+  typeId: number;
+  typeName: string;
+  quantity: number;
+  tier: number;
+  outputPerCycle: number;
+  cyclesNeeded: number;
+}
+
+export type PiPlanetAssignmentRole = typeof PiPlanetAssignmentRole[keyof typeof PiPlanetAssignmentRole];
+
+
+export const PiPlanetAssignmentRole = {
+  extraction: 'extraction',
+  processing: 'processing',
+  mixed: 'mixed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type PiPlanetAssignmentExtractedResource = {
+  typeId?: number;
+  typeName?: string;
+} | null;
+
+/**
+ * @nullable
+ */
+export type PiPlanetAssignmentP1Product = {
+  typeId?: number;
+  typeName?: string;
+} | null;
+
+export interface PiPlanetAssignment {
+  planetType: string;
+  role: PiPlanetAssignmentRole;
+  /** @nullable */
+  extractedResource?: PiPlanetAssignmentExtractedResource;
+  /** @nullable */
+  p1Product?: PiPlanetAssignmentP1Product;
+  extractorHeads: number;
+  basicFactories: number;
+  advancedFactories: number;
+  highTechFactories: number;
+  ccuLevel: number;
+  outputTypeId: number;
+  outputTypeName: string;
+  outputPerCycle: number;
+}
+
+export interface PiCharacterPlan {
+  characterId: number;
+  characterName: string;
+  planets: PiPlanetAssignment[];
+}
+
+export interface PiTransfer {
+  fromCharacterId: number;
+  fromCharacterName: string;
+  toCharacterId: number;
+  toCharacterName: string;
+  typeId: number;
+  typeName: string;
+  quantityPerCycle: number;
+}
+
+export interface PiNearbySystem {
+  systemId: number;
+  systemName: string;
+  planetTypes: string[];
+}
+
+export interface PiSystemCheck {
+  /** @nullable */
+  homeSystemId: number | null;
+  /** @nullable */
+  homeSystemName: string | null;
+  availablePlanetTypes: string[];
+  missingPlanetTypes: string[];
+  nearbySystemSuggestions: PiNearbySystem[];
+}
+
+export type PiPlanCycleDuration = typeof PiPlanCycleDuration[keyof typeof PiPlanCycleDuration];
+
+
+export const PiPlanCycleDuration = {
+  NUMBER_1: 1,
+  NUMBER_3: 3,
+  NUMBER_5: 5,
+  NUMBER_7: 7,
+  NUMBER_14: 14,
+} as const;
+
+export interface PiPlan {
+  generatedAt: string;
+  cycleDuration: PiPlanCycleDuration;
+  targetProducts: PiTargetProduct[];
+  characterPlans: PiCharacterPlan[];
+  transfers: PiTransfer[];
+  systemCheck: PiSystemCheck;
+}
+
 export interface ProjectData {
   bomNodes: BomNode[];
   notes: string;
   inventorySynced: boolean;
+  piPlan?: PiPlan | null;
 }
 
 export interface ProjectSummary {
@@ -463,6 +567,21 @@ export type UpdateProjectBody = {
   runs?: number;
   me?: number;
   data?: ProjectData;
+};
+
+export type GeneratePiPlanBodyCycleDuration = typeof GeneratePiPlanBodyCycleDuration[keyof typeof GeneratePiPlanBodyCycleDuration];
+
+
+export const GeneratePiPlanBodyCycleDuration = {
+  NUMBER_1: 1,
+  NUMBER_3: 3,
+  NUMBER_5: 5,
+  NUMBER_7: 7,
+  NUMBER_14: 14,
+} as const;
+
+export type GeneratePiPlanBody = {
+  cycleDuration: GeneratePiPlanBodyCycleDuration;
 };
 
 export type ClearPlannedJobs200 = {

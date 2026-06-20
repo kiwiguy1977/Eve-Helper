@@ -1,13 +1,15 @@
 import { useState, useCallback } from "react";
 import { Link, useParams, useLocation } from "wouter";
-import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, useGeneratePlannedJobs, getGetProjectQueryKey } from "@workspace/api-client-react";
+import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, useGeneratePlannedJobs, getGetProjectQueryKey, useGeneratePiPlan, useGetPiPlan, getGetPiPlanQueryKey } from "@workspace/api-client-react";
+import type { PiPlan } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings, Zap, PackageCheck } from "lucide-react";
+import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings, Zap, PackageCheck, Globe, AlertTriangle, X, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
 
 interface BomNode {
@@ -26,6 +28,17 @@ const DECISION_COLORS: Record<string, string> = {
   buy: "text-yellow-400 border-yellow-400/40",
   manufacture: "text-blue-400 border-blue-400/40",
   pi: "text-green-400 border-green-400/40",
+};
+
+const PLANET_TYPE_COLORS: Record<string, string> = {
+  temperate: "bg-green-700",
+  barren: "bg-stone-600",
+  lava: "bg-red-700",
+  oceanic: "bg-blue-700",
+  ice: "bg-sky-300",
+  gas: "bg-yellow-600",
+  plasma: "bg-purple-700",
+  storm: "bg-slate-600",
 };
 
 function formatQty(n: number): string {
@@ -56,7 +69,6 @@ function BomRow({
         className={`flex items-center gap-2 px-3 py-2 rounded hover:bg-secondary/50 group transition-colors`}
         style={{ paddingLeft: `${12 + depth * 20}px` }}
       >
-        {/* Expand toggle */}
         <button
           className="h-4 w-4 shrink-0 text-muted-foreground hover:text-foreground"
           onClick={() => onExpand(node.typeId)}
@@ -68,10 +80,8 @@ function BomRow({
           )}
         </button>
 
-        {/* Name */}
         <span className="flex-1 text-sm font-medium truncate">{node.typeName}</span>
 
-        {/* Quantities */}
         <Tooltip>
           <TooltipTrigger asChild>
             <span className={`text-xs tabular-nums shrink-0 ${needsMore ? "text-orange-400" : "text-muted-foreground"}`}>
@@ -83,7 +93,6 @@ function BomRow({
           </TooltipContent>
         </Tooltip>
 
-        {/* Decision */}
         <Select
           value={node.decision}
           onValueChange={(v) => onChange({ ...node, decision: v as BomNode["decision"] })}
@@ -98,7 +107,6 @@ function BomRow({
           </SelectContent>
         </Select>
 
-        {/* Assigned character */}
         {characters.length > 0 && (
           <Select
             value={node.assignedCharacterId?.toString() ?? "none"}
@@ -145,6 +153,15 @@ function updateNodeByTypeId(nodes: BomNode[], typeId: number, updater: (n: BomNo
   });
 }
 
+function collectPiNodes(nodes: BomNode[]): Array<{ typeId: number; typeName: string }> {
+  const result: Array<{ typeId: number; typeName: string }> = [];
+  for (const n of nodes) {
+    if (n.decision === "pi") result.push({ typeId: n.typeId, typeName: n.typeName });
+    result.push(...collectPiNodes(n.children));
+  }
+  return result;
+}
+
 export function PlannerDetail() {
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -159,10 +176,18 @@ export function PlannerDetail() {
   const { data: settings } = useGetSettings();
   const updateProject = useUpdateProject();
   const generateJobs = useGeneratePlannedJobs();
+  const generatePiPlan = useGeneratePiPlan();
+
+  const { data: savedPiPlan, refetch: refetchPiPlan } = useGetPiPlan(id, {
+    query: { queryKey: getGetPiPlanQueryKey(id), enabled: !!id },
+  });
 
   const [bomNodes, setBomNodes] = useState<BomNode[] | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [piPlanOpen, setPiPlanOpen] = useState(false);
+  const [cycleDuration, setCycleDuration] = useState<1 | 3 | 5 | 7 | 14>(3);
+  const [activePiPlan, setActivePiPlan] = useState<PiPlan | null>(null);
 
   const currentBom = bomNodes ?? (project?.data?.bomNodes as BomNode[] | undefined) ?? [];
   const characters = characterList as Array<{ characterId: number; characterName: string }>;
@@ -189,6 +214,9 @@ export function PlannerDetail() {
   const manufactureNodeCount = characterAssignments.reduce((s, a) => s + a.count, 0);
   const hasManufactureNodes = manufactureNodeCount > 0;
 
+  const piNodes = collectPiNodes(currentBom);
+  const hasPiNodes = piNodes.length > 0;
+
   const handleGenerateJobs = () => {
     generateJobs.mutate(
       { id: project!.id },
@@ -206,6 +234,23 @@ export function PlannerDetail() {
           setGenerateDialogOpen(false);
           const msg = err instanceof Error ? err.message : "Unknown error";
           toast({ title: "Failed to generate jobs", description: msg, variant: "destructive" });
+        },
+      }
+    );
+  };
+
+  const handleGeneratePiPlan = () => {
+    generatePiPlan.mutate(
+      { id: project!.id, data: { cycleDuration } },
+      {
+        onSuccess: (plan) => {
+          setActivePiPlan(plan);
+          queryClient.invalidateQueries({ queryKey: getGetPiPlanQueryKey(id) });
+          toast({ title: "PI plan generated and saved" });
+        },
+        onError: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : "Unknown error";
+          toast({ title: "Failed to generate PI plan", description: msg, variant: "destructive" });
         },
       }
     );
@@ -296,6 +341,8 @@ export function PlannerDetail() {
     );
   }
 
+  const displayedPiPlan = activePiPlan ?? (savedPiPlan as PiPlan | null | undefined);
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -315,6 +362,25 @@ export function PlannerDetail() {
               Unsaved
             </Badge>
           )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 border-green-500/40 text-green-400 hover:bg-green-500/10"
+                disabled={!hasPiNodes}
+                onClick={() => setPiPlanOpen(true)}
+              >
+                <Globe className="h-3.5 w-3.5" /> Plan PI
+                {displayedPiPlan && <span className="h-1.5 w-1.5 rounded-full bg-green-400 ml-0.5" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {hasPiNodes
+                ? `Optimize PI for ${piNodes.length} PI material${piNodes.length !== 1 ? "s" : ""}`
+                : "Set at least one BOM node to PI first"}
+            </TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -424,6 +490,19 @@ export function PlannerDetail() {
         characterAssignments={characterAssignments}
         settings={settings}
       />
+
+      <PiPlanDrawer
+        open={piPlanOpen}
+        onClose={() => setPiPlanOpen(false)}
+        projectId={project.id}
+        piNodeCount={piNodes.length}
+        cycleDuration={cycleDuration}
+        onCycleDurationChange={setCycleDuration}
+        onGenerate={handleGeneratePiPlan}
+        isGenerating={generatePiPlan.isPending}
+        plan={displayedPiPlan ?? null}
+        planetColors={PLANET_TYPE_COLORS}
+      />
     </div>
   );
 }
@@ -471,7 +550,6 @@ function GenerateJobsDialog({
                 Existing pending/ready jobs will be replaced.
               </p>
 
-              {/* Per-character breakdown */}
               {characterAssignments.length > 0 && (
                 <div className="rounded-md bg-muted/40 border border-border p-3 space-y-1.5">
                   <p className="text-xs font-medium text-foreground/70 mb-2">Character assignments</p>
@@ -490,7 +568,6 @@ function GenerateJobsDialog({
                 </div>
               )}
 
-              {/* Material check info */}
               <div className="flex items-center gap-2 text-xs">
                 <TrendingUp className="h-3.5 w-3.5 text-primary/70 shrink-0" />
                 <span className="text-muted-foreground">Material check:</span>
@@ -525,5 +602,227 @@ function GenerateJobsDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function PiPlanDrawer({
+  open,
+  onClose,
+  projectId: _projectId,
+  piNodeCount,
+  cycleDuration,
+  onCycleDurationChange,
+  onGenerate,
+  isGenerating,
+  plan,
+  planetColors,
+}: {
+  open: boolean;
+  onClose: () => void;
+  projectId: string;
+  piNodeCount: number;
+  cycleDuration: 1 | 3 | 5 | 7 | 14;
+  onCycleDurationChange: (v: 1 | 3 | 5 | 7 | 14) => void;
+  onGenerate: () => void;
+  isGenerating: boolean;
+  plan: PiPlan | null;
+  planetColors: Record<string, string>;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent side="right" className="w-full max-w-2xl overflow-y-auto p-0">
+        <SheetHeader className="px-6 pt-6 pb-4 border-b border-border sticky top-0 bg-background z-10">
+          <SheetTitle className="flex items-center gap-2 text-green-400">
+            <Globe className="h-5 w-5" /> PI Optimizer
+          </SheetTitle>
+          <SheetDescription className="text-muted-foreground text-xs">
+            {piNodeCount} PI material{piNodeCount !== 1 ? "s" : ""} in this project — configure a cycle duration and generate a planet assignment plan.
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="px-6 py-4 space-y-5">
+          {/* Cycle picker + generate */}
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground shrink-0">Cycle duration:</span>
+            <div className="flex gap-1">
+              {([1, 3, 5, 7, 14] as const).map((d) => (
+                <button
+                  key={d}
+                  onClick={() => onCycleDurationChange(d)}
+                  className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                    cycleDuration === d
+                      ? "bg-green-500/20 border-green-500/50 text-green-400"
+                      : "border-border text-muted-foreground hover:border-border/80"
+                  }`}
+                >
+                  {d}d
+                </button>
+              ))}
+            </div>
+            <Button
+              size="sm"
+              className="ml-auto gap-1.5 bg-green-600 hover:bg-green-700 text-white"
+              onClick={onGenerate}
+              disabled={isGenerating}
+            >
+              {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              {plan ? "Regenerate" : "Generate Plan"}
+            </Button>
+          </div>
+
+          {!plan && !isGenerating && (
+            <div className="py-12 text-center text-muted-foreground border border-dashed border-border rounded-lg text-sm">
+              Click <span className="text-green-400 font-medium">Generate Plan</span> to compute an optimized PI layout for your characters.
+            </div>
+          )}
+
+          {isGenerating && (
+            <div className="py-12 text-center text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin mx-auto mb-3 text-green-400" />
+              <p className="text-sm">Fetching PI schematics and generating plan…</p>
+            </div>
+          )}
+
+          {plan && !isGenerating && (
+            <>
+              {/* Target Products */}
+              <section>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Target Products</h3>
+                <div className="space-y-1">
+                  {plan.targetProducts.map((p) => (
+                    <div key={p.typeId} className="flex items-center gap-2 text-xs px-3 py-2 rounded bg-card border border-border">
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-green-900/30 text-green-400 border border-green-500/20">
+                        P{p.tier}
+                      </span>
+                      <span className="flex-1 font-medium text-foreground">{p.typeName}</span>
+                      <span className="text-muted-foreground">Need: {formatQty(p.quantity)}</span>
+                      <span className="text-border mx-1">·</span>
+                      <span className="text-green-400">{formatQty(p.outputPerCycle)}/cycle</span>
+                      {p.cyclesNeeded > 1 && (
+                        <Badge variant="outline" className="text-[10px] text-yellow-400 border-yellow-400/30">
+                          {p.cyclesNeeded} cycles
+                        </Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {/* System Check */}
+              {(plan.systemCheck.homeSystemName || plan.systemCheck.missingPlanetTypes.length > 0) && (
+                <section>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">System Check</h3>
+                  <div className="rounded-md border border-border bg-card p-3 space-y-2 text-xs">
+                    {plan.systemCheck.homeSystemName && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground">Home system:</span>
+                        <span className="text-foreground font-medium">{plan.systemCheck.homeSystemName}</span>
+                      </div>
+                    )}
+                    {plan.systemCheck.availablePlanetTypes.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-muted-foreground shrink-0">Available:</span>
+                        {plan.systemCheck.availablePlanetTypes.map((t) => (
+                          <span key={t} className={`px-1.5 py-0.5 rounded text-white text-[10px] capitalize ${planetColors[t] ?? "bg-muted"}`}>{t}</span>
+                        ))}
+                      </div>
+                    )}
+                    {plan.systemCheck.missingPlanetTypes.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <AlertTriangle className="h-3.5 w-3.5 text-yellow-400 shrink-0" />
+                        <span className="text-yellow-400 shrink-0">Missing:</span>
+                        {plan.systemCheck.missingPlanetTypes.map((t) => (
+                          <span key={t} className="px-1.5 py-0.5 rounded text-[10px] capitalize border border-yellow-400/30 text-yellow-400">{t}</span>
+                        ))}
+                      </div>
+                    )}
+                    {plan.systemCheck.nearbySystemSuggestions.length > 0 && (
+                      <div className="mt-1 space-y-1">
+                        <p className="text-muted-foreground">Nearby systems with missing types:</p>
+                        {plan.systemCheck.nearbySystemSuggestions.map((s, i) => (
+                          <div key={i} className="flex items-center gap-2 pl-2">
+                            <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-foreground font-medium">{s.systemName}</span>
+                            <div className="flex gap-1">
+                              {s.planetTypes.filter((t) => plan.systemCheck.missingPlanetTypes.includes(t)).map((t) => (
+                                <span key={t} className={`px-1 py-0.5 rounded text-white text-[10px] capitalize ${planetColors[t] ?? "bg-muted"}`}>{t}</span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Character Plans */}
+              {plan.characterPlans.map((charPlan) => (
+                <section key={charPlan.characterId}>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
+                    {charPlan.characterName}
+                    <span className="text-muted-foreground/50 font-normal normal-case">— {charPlan.planets.length} planet{charPlan.planets.length !== 1 ? "s" : ""}</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {charPlan.planets.map((planet, i) => (
+                      <div key={i} className="rounded-md border border-border bg-card overflow-hidden">
+                        <div className="flex items-center gap-2 px-3 py-2 border-b border-border/50 bg-muted/20">
+                          <span className={`w-3 h-3 rounded-full ${planetColors[planet.planetType] ?? "bg-muted"}`} />
+                          <span className="text-xs font-medium capitalize text-foreground">{planet.planetType} Planet</span>
+                          <Badge variant="outline" className="text-[10px] ml-auto capitalize">{planet.role}</Badge>
+                          <span className="text-[10px] text-muted-foreground">CCU {planet.ccuLevel}</span>
+                        </div>
+                        <div className="px-3 py-2">
+                          <div className="text-xs text-foreground font-medium mb-1.5">
+                            → {planet.outputTypeName}
+                            <span className="text-muted-foreground font-normal ml-1">({formatQty(planet.outputPerCycle)}/cycle)</span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+                            {planet.extractorHeads > 0 && (
+                              <span>🔵 {planet.extractorHeads} extractor head{planet.extractorHeads !== 1 ? "s" : ""}
+                                {planet.extractedResource && <span className="text-foreground/70"> ({planet.extractedResource.typeName})</span>}
+                              </span>
+                            )}
+                            {planet.basicFactories > 0 && <span>⚙️ {planet.basicFactories} basic factory{planet.basicFactories !== 1 ? "ies" : ""}</span>}
+                            {planet.advancedFactories > 0 && <span>🏭 {planet.advancedFactories} advanced factory{planet.advancedFactories !== 1 ? "ies" : ""}</span>}
+                            {planet.highTechFactories > 0 && <span>🔬 {planet.highTechFactories} high-tech factory{planet.highTechFactories !== 1 ? "ies" : ""}</span>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {charPlan.planets.length === 0 && (
+                      <div className="text-xs text-muted-foreground px-3 py-2">No planets assigned to this character.</div>
+                    )}
+                  </div>
+                </section>
+              ))}
+
+              {/* Transfers */}
+              {plan.transfers.length > 0 && (
+                <section>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Inter-Character Transfers</h3>
+                  <div className="space-y-1">
+                    {plan.transfers.map((t, i) => (
+                      <div key={i} className="flex items-center gap-2 text-xs px-3 py-2 rounded bg-card border border-border">
+                        <span className="text-foreground font-medium">{t.fromCharacterName}</span>
+                        <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                        <span className="text-foreground font-medium">{t.toCharacterName}</span>
+                        <span className="flex-1 text-center text-muted-foreground truncate">— {t.typeName}</span>
+                        <span className="text-green-400 tabular-nums">{formatQty(t.quantityPerCycle)}/cycle</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <div className="text-[10px] text-muted-foreground/40 pt-2 border-t border-border/30">
+                Generated {new Date(plan.generatedAt).toLocaleString()} · {plan.cycleDuration}-day cycles · Yields are estimates for average planet richness
+              </div>
+            </>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

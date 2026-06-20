@@ -470,7 +470,63 @@ export const GetProjectResponse = zod.object({
   "children": zod.array(zod.unknown())
 })),
   "notes": zod.string(),
-  "inventorySynced": zod.boolean()
+  "inventorySynced": zod.boolean(),
+  "piPlan": zod.union([zod.object({
+  "generatedAt": zod.string(),
+  "cycleDuration": zod.union([zod.literal(1),zod.literal(3),zod.literal(5),zod.literal(7),zod.literal(14)]),
+  "targetProducts": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantity": zod.number(),
+  "tier": zod.number(),
+  "outputPerCycle": zod.number(),
+  "cyclesNeeded": zod.number()
+})),
+  "characterPlans": zod.array(zod.object({
+  "characterId": zod.number(),
+  "characterName": zod.string(),
+  "planets": zod.array(zod.object({
+  "planetType": zod.string(),
+  "role": zod.enum(['extraction', 'processing', 'mixed']),
+  "extractedResource": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "p1Product": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "extractorHeads": zod.number(),
+  "basicFactories": zod.number(),
+  "advancedFactories": zod.number(),
+  "highTechFactories": zod.number(),
+  "ccuLevel": zod.number(),
+  "outputTypeId": zod.number(),
+  "outputTypeName": zod.string(),
+  "outputPerCycle": zod.number()
+}))
+})),
+  "transfers": zod.array(zod.object({
+  "fromCharacterId": zod.number(),
+  "fromCharacterName": zod.string(),
+  "toCharacterId": zod.number(),
+  "toCharacterName": zod.string(),
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityPerCycle": zod.number()
+})),
+  "systemCheck": zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "availablePlanetTypes": zod.array(zod.string()),
+  "missingPlanetTypes": zod.array(zod.string()),
+  "nearbySystemSuggestions": zod.array(zod.object({
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "planetTypes": zod.array(zod.string())
+}))
+})
+}),zod.null()]).optional()
 }),
   "ownerCharacterIds": zod.array(zod.number()),
   "createdAt": zod.string(),
@@ -502,7 +558,63 @@ export const UpdateProjectBody = zod.object({
   "children": zod.array(zod.unknown())
 })),
   "notes": zod.string(),
-  "inventorySynced": zod.boolean()
+  "inventorySynced": zod.boolean(),
+  "piPlan": zod.union([zod.object({
+  "generatedAt": zod.string(),
+  "cycleDuration": zod.union([zod.literal(1),zod.literal(3),zod.literal(5),zod.literal(7),zod.literal(14)]),
+  "targetProducts": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantity": zod.number(),
+  "tier": zod.number(),
+  "outputPerCycle": zod.number(),
+  "cyclesNeeded": zod.number()
+})),
+  "characterPlans": zod.array(zod.object({
+  "characterId": zod.number(),
+  "characterName": zod.string(),
+  "planets": zod.array(zod.object({
+  "planetType": zod.string(),
+  "role": zod.enum(['extraction', 'processing', 'mixed']),
+  "extractedResource": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "p1Product": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "extractorHeads": zod.number(),
+  "basicFactories": zod.number(),
+  "advancedFactories": zod.number(),
+  "highTechFactories": zod.number(),
+  "ccuLevel": zod.number(),
+  "outputTypeId": zod.number(),
+  "outputTypeName": zod.string(),
+  "outputPerCycle": zod.number()
+}))
+})),
+  "transfers": zod.array(zod.object({
+  "fromCharacterId": zod.number(),
+  "fromCharacterName": zod.string(),
+  "toCharacterId": zod.number(),
+  "toCharacterName": zod.string(),
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityPerCycle": zod.number()
+})),
+  "systemCheck": zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "availablePlanetTypes": zod.array(zod.string()),
+  "missingPlanetTypes": zod.array(zod.string()),
+  "nearbySystemSuggestions": zod.array(zod.object({
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "planetTypes": zod.array(zod.string())
+}))
+})
+}),zod.null()]).optional()
 }).optional()
 })
 
@@ -526,7 +638,63 @@ export const UpdateProjectResponse = zod.object({
   "children": zod.array(zod.unknown())
 })),
   "notes": zod.string(),
-  "inventorySynced": zod.boolean()
+  "inventorySynced": zod.boolean(),
+  "piPlan": zod.union([zod.object({
+  "generatedAt": zod.string(),
+  "cycleDuration": zod.union([zod.literal(1),zod.literal(3),zod.literal(5),zod.literal(7),zod.literal(14)]),
+  "targetProducts": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantity": zod.number(),
+  "tier": zod.number(),
+  "outputPerCycle": zod.number(),
+  "cyclesNeeded": zod.number()
+})),
+  "characterPlans": zod.array(zod.object({
+  "characterId": zod.number(),
+  "characterName": zod.string(),
+  "planets": zod.array(zod.object({
+  "planetType": zod.string(),
+  "role": zod.enum(['extraction', 'processing', 'mixed']),
+  "extractedResource": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "p1Product": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "extractorHeads": zod.number(),
+  "basicFactories": zod.number(),
+  "advancedFactories": zod.number(),
+  "highTechFactories": zod.number(),
+  "ccuLevel": zod.number(),
+  "outputTypeId": zod.number(),
+  "outputTypeName": zod.string(),
+  "outputPerCycle": zod.number()
+}))
+})),
+  "transfers": zod.array(zod.object({
+  "fromCharacterId": zod.number(),
+  "fromCharacterName": zod.string(),
+  "toCharacterId": zod.number(),
+  "toCharacterName": zod.string(),
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityPerCycle": zod.number()
+})),
+  "systemCheck": zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "availablePlanetTypes": zod.array(zod.string()),
+  "missingPlanetTypes": zod.array(zod.string()),
+  "nearbySystemSuggestions": zod.array(zod.object({
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "planetTypes": zod.array(zod.string())
+}))
+})
+}),zod.null()]).optional()
 }),
   "ownerCharacterIds": zod.array(zod.number()),
   "createdAt": zod.string(),
@@ -545,6 +713,140 @@ export const DeleteProjectResponse = zod.object({
   "success": zod.boolean(),
   "message": zod.string().nullish()
 })
+
+
+/**
+ * @summary Generate a PI optimizer plan from PI-marked BOM nodes and save it to the project
+ */
+export const GeneratePiPlanParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GeneratePiPlanBody = zod.object({
+  "cycleDuration": zod.union([zod.literal(1),zod.literal(3),zod.literal(5),zod.literal(7),zod.literal(14)])
+})
+
+export const GeneratePiPlanResponse = zod.object({
+  "generatedAt": zod.string(),
+  "cycleDuration": zod.union([zod.literal(1),zod.literal(3),zod.literal(5),zod.literal(7),zod.literal(14)]),
+  "targetProducts": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantity": zod.number(),
+  "tier": zod.number(),
+  "outputPerCycle": zod.number(),
+  "cyclesNeeded": zod.number()
+})),
+  "characterPlans": zod.array(zod.object({
+  "characterId": zod.number(),
+  "characterName": zod.string(),
+  "planets": zod.array(zod.object({
+  "planetType": zod.string(),
+  "role": zod.enum(['extraction', 'processing', 'mixed']),
+  "extractedResource": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "p1Product": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "extractorHeads": zod.number(),
+  "basicFactories": zod.number(),
+  "advancedFactories": zod.number(),
+  "highTechFactories": zod.number(),
+  "ccuLevel": zod.number(),
+  "outputTypeId": zod.number(),
+  "outputTypeName": zod.string(),
+  "outputPerCycle": zod.number()
+}))
+})),
+  "transfers": zod.array(zod.object({
+  "fromCharacterId": zod.number(),
+  "fromCharacterName": zod.string(),
+  "toCharacterId": zod.number(),
+  "toCharacterName": zod.string(),
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityPerCycle": zod.number()
+})),
+  "systemCheck": zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "availablePlanetTypes": zod.array(zod.string()),
+  "missingPlanetTypes": zod.array(zod.string()),
+  "nearbySystemSuggestions": zod.array(zod.object({
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "planetTypes": zod.array(zod.string())
+}))
+})
+})
+
+
+/**
+ * @summary Get the saved PI plan for a project (null if none)
+ */
+export const GetPiPlanParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetPiPlanResponse = zod.union([zod.object({
+  "generatedAt": zod.string(),
+  "cycleDuration": zod.union([zod.literal(1),zod.literal(3),zod.literal(5),zod.literal(7),zod.literal(14)]),
+  "targetProducts": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantity": zod.number(),
+  "tier": zod.number(),
+  "outputPerCycle": zod.number(),
+  "cyclesNeeded": zod.number()
+})),
+  "characterPlans": zod.array(zod.object({
+  "characterId": zod.number(),
+  "characterName": zod.string(),
+  "planets": zod.array(zod.object({
+  "planetType": zod.string(),
+  "role": zod.enum(['extraction', 'processing', 'mixed']),
+  "extractedResource": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "p1Product": zod.object({
+  "typeId": zod.number().optional(),
+  "typeName": zod.string().optional()
+}).nullish(),
+  "extractorHeads": zod.number(),
+  "basicFactories": zod.number(),
+  "advancedFactories": zod.number(),
+  "highTechFactories": zod.number(),
+  "ccuLevel": zod.number(),
+  "outputTypeId": zod.number(),
+  "outputTypeName": zod.string(),
+  "outputPerCycle": zod.number()
+}))
+})),
+  "transfers": zod.array(zod.object({
+  "fromCharacterId": zod.number(),
+  "fromCharacterName": zod.string(),
+  "toCharacterId": zod.number(),
+  "toCharacterName": zod.string(),
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "quantityPerCycle": zod.number()
+})),
+  "systemCheck": zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "availablePlanetTypes": zod.array(zod.string()),
+  "missingPlanetTypes": zod.array(zod.string()),
+  "nearbySystemSuggestions": zod.array(zod.object({
+  "systemId": zod.number(),
+  "systemName": zod.string(),
+  "planetTypes": zod.array(zod.string())
+}))
+})
+}),zod.null()])
 
 
 /**

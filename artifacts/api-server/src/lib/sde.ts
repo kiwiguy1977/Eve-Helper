@@ -76,3 +76,86 @@ export function preWarmSde(): void {
     logger.error({ err }, "SDE pre-warm failed");
   });
 }
+
+const SDE_PI_SCHEMATICS_URL = "https://sde.hoboleaks.space/tq/planetaryschematics.json";
+
+export interface PiSchematicInput {
+  typeId: number;
+  quantity: number;
+}
+
+export interface PiSchematic {
+  schematicId: number;
+  cycleTime: number;
+  inputs: PiSchematicInput[];
+  output: { typeId: number; quantity: number };
+}
+
+let piSchematicsPromise: Promise<{
+  byId: Map<number, PiSchematic>;
+  byOutputTypeId: Map<number, PiSchematic>;
+}> | null = null;
+
+async function loadPiSchematics() {
+  logger.info("Fetching PI schematics from Hoboleaks...");
+  const res = await fetch(SDE_PI_SCHEMATICS_URL, {
+    headers: { Accept: "application/json", "User-Agent": "EVE-Companion/1.0" },
+  });
+  if (!res.ok) {
+    throw new Error(`PI schematics fetch failed: ${res.status} ${res.statusText}`);
+  }
+  const raw = (await res.json()) as Record<
+    string,
+    {
+      cycleTime?: number;
+      types?: Record<string, { quantity: number; isInput: boolean }>;
+    }
+  >;
+
+  const byId = new Map<number, PiSchematic>();
+  const byOutputTypeId = new Map<number, PiSchematic>();
+
+  for (const [idStr, data] of Object.entries(raw)) {
+    const id = parseInt(idStr, 10);
+    const inputs: PiSchematicInput[] = [];
+    let output: { typeId: number; quantity: number } | null = null;
+
+    for (const [typeIdStr, info] of Object.entries(data.types ?? {})) {
+      const typeId = parseInt(typeIdStr, 10);
+      if (info.isInput) {
+        inputs.push({ typeId, quantity: info.quantity });
+      } else {
+        output = { typeId, quantity: info.quantity };
+      }
+    }
+
+    if (!output || inputs.length === 0) continue;
+
+    const schematic: PiSchematic = {
+      schematicId: id,
+      cycleTime: data.cycleTime ?? 1800,
+      inputs,
+      output,
+    };
+    byId.set(id, schematic);
+    byOutputTypeId.set(output.typeId, schematic);
+  }
+
+  logger.info({ count: byId.size }, "PI schematics loaded");
+  return { byId, byOutputTypeId };
+}
+
+export function getPiSchematics() {
+  if (!piSchematicsPromise) {
+    piSchematicsPromise = loadPiSchematics().catch((err) => {
+      piSchematicsPromise = null;
+      throw err;
+    });
+  }
+  return piSchematicsPromise;
+}
+
+export async function getPiSchematicByOutput(outputTypeId: number): Promise<PiSchematic | null> {
+  const { byOutputTypeId } = await getPiSchematics();
+  return byOutputTypeId.get(outputTypeId) ?? null;
+}

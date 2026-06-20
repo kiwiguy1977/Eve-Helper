@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BomNode } from './bomNode';
+import type { PiPlan } from './piPlan';
 
 export interface ProjectData {
   bomNodes: BomNode[];
   notes: string;
   inventorySynced: boolean;
+  piPlan?: PiPlan | null;
 }

@@ -438,6 +438,33 @@ export async function getCharacterOnline(characterId: number) {
   }>(`/characters/${characterId}/online/`, token);
 }
 
+export async function getSystemInfo(systemId: number): Promise<{
+  name: string;
+  planets: Array<{ planetId: number; planetType: string }>;
+  stargateIds: number[];
+}> {
+  const info = await esiGet<{
+    name: string;
+    planets?: Array<{ planet_id: number; planet_type?: string }>;
+    stargates?: number[];
+  }>(`/universe/systems/${systemId}/`);
+  return {
+    name: info.name,
+    planets: (info.planets ?? []).map((p) => ({
+      planetId: p.planet_id,
+      planetType: p.planet_type ?? "unknown",
+    })),
+    stargateIds: info.stargates ?? [],
+  };
+}
+
+export async function getStargateDestinationSystem(stargateId: number): Promise<number> {
+  const info = await esiGet<{ destination: { system_id: number } }>(
+    `/universe/stargates/${stargateId}/`
+  );
+  return info.destination.system_id;
+}
+
 export async function getWalletJournal(characterId: number) {
   const token = await getValidAccessToken(characterId);
   return esiGetAllPages<{
