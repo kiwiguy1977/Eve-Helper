@@ -949,7 +949,20 @@ function PiPlanDrawer({
             <>
               {/* Target Products */}
               <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Target Products</h3>
+                <div className="flex items-center gap-2 mb-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Target Products</h3>
+                  {(() => {
+                    const sharedCount = plan.targetProducts.filter((p) => p.shared).length;
+                    const soloCount = plan.targetProducts.length - sharedCount;
+                    if (sharedCount === 0) return null;
+                    return (
+                      <span className="text-[10px] text-muted-foreground/70">
+                        {sharedCount} shared
+                        {soloCount > 0 && ` · ${soloCount} character-specific`}
+                      </span>
+                    );
+                  })()}
+                </div>
                 <div className="space-y-2">
                   {plan.targetProducts.map((p) => (
                     <div key={p.typeId} className="rounded bg-card border border-border px-3 py-2 space-y-1.5">
@@ -957,7 +970,14 @@ function PiPlanDrawer({
                         <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-green-900/30 text-green-400 border border-green-500/20">
                           P{p.tier}
                         </span>
-                        <span className="flex-1 font-medium text-foreground">{p.typeName}</span>
+                        <span className="flex-1 font-medium text-foreground flex items-center gap-1.5">
+                          {p.typeName}
+                          {p.shared && (
+                            <Badge variant="outline" className="h-4 px-1 text-[9px] border-green-500/40 text-green-400 shrink-0">
+                              <Globe className="h-2.5 w-2.5 mr-0.5" />shared
+                            </Badge>
+                          )}
+                        </span>
                         <span className="text-muted-foreground">
                           {formatQty(p.outputPerCycle)}<span className="opacity-50">/cycle</span>
                         </span>

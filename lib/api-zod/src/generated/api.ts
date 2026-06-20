@@ -481,7 +481,8 @@ export const GetProjectResponse = zod.object({
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
   "cyclesNeeded": zod.number(),
-  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)'),
+  "shared": zod.boolean().describe('True when the BOM node was marked \"Shared (all chars)\" — the product is distributed across all characters via round-robin')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -571,7 +572,8 @@ export const UpdateProjectBody = zod.object({
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
   "cyclesNeeded": zod.number(),
-  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)'),
+  "shared": zod.boolean().describe('True when the BOM node was marked \"Shared (all chars)\" — the product is distributed across all characters via round-robin')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -653,7 +655,8 @@ export const UpdateProjectResponse = zod.object({
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
   "cyclesNeeded": zod.number(),
-  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)'),
+  "shared": zod.boolean().describe('True when the BOM node was marked \"Shared (all chars)\" — the product is distributed across all characters via round-robin')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -742,7 +745,8 @@ export const GeneratePiPlanResponse = zod.object({
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
   "cyclesNeeded": zod.number(),
-  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)'),
+  "shared": zod.boolean().describe('True when the BOM node was marked \"Shared (all chars)\" — the product is distributed across all characters via round-robin')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),
@@ -809,7 +813,8 @@ export const GetPiPlanResponse = zod.union([zod.object({
   "tier": zod.number(),
   "outputPerCycle": zod.number(),
   "cyclesNeeded": zod.number(),
-  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)')
+  "coveragePercent": zod.number().describe('Per-cycle output as a percentage of total quantity needed (0-100)'),
+  "shared": zod.boolean().describe('True when the BOM node was marked \"Shared (all chars)\" — the product is distributed across all characters via round-robin')
 })),
   "characterPlans": zod.array(zod.object({
   "characterId": zod.number(),

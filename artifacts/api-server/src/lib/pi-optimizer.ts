@@ -9,6 +9,7 @@ export interface PiRequiredProduct {
   outputPerCycle: number;
   cyclesNeeded: number;
   coveragePercent: number;
+  shared: boolean;
 }
 
 export interface PiPlanetAssignment {
@@ -72,6 +73,7 @@ export interface PiOptimizerParams {
     typeName: string;
     quantityNeeded: number;
     assignedCharacterId: number | null;
+    piShared?: boolean;
   }>;
   characters: Array<{ characterId: number; characterName: string }>;
   cycleDuration: 1 | 3 | 5 | 7 | 14;
@@ -284,6 +286,7 @@ export async function optimizePiPlan(
       outputPerCycle: singleFactoryOutput,
       cyclesNeeded: Math.max(1, Math.ceil(node.quantityNeeded / singleFactoryOutput)),
       coveragePercent: Math.min(100, Math.round((singleFactoryOutput / node.quantityNeeded) * 100)),
+      shared: node.piShared ?? false,
     });
 
     const stages: StageNode[] = [];

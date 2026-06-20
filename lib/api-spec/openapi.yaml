@@ -1453,7 +1453,7 @@ components:
 
     PiTargetProduct:
       type: object
-      required: [typeId, typeName, quantity, tier, outputPerCycle, cyclesNeeded, coveragePercent]
+      required: [typeId, typeName, quantity, tier, outputPerCycle, cyclesNeeded, coveragePercent, shared]
       properties:
         typeId:
           type: integer
@@ -1470,6 +1470,9 @@ components:
         coveragePercent:
           type: integer
           description: Per-cycle output as a percentage of total quantity needed (0-100)
+        shared:
+          type: boolean
+          description: True when the BOM node was marked "Shared (all chars)" — the product is distributed across all characters via round-robin
 
     PiPlanetAssignment:
       type: object

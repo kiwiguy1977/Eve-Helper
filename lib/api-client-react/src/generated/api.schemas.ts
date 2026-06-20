@@ -239,6 +239,8 @@ export interface PiTargetProduct {
   cyclesNeeded: number;
   /** Per-cycle output as a percentage of total quantity needed (0-100) */
   coveragePercent: number;
+  /** True when the BOM node was marked "Shared (all chars)" — the product is distributed across all characters via round-robin */
+  shared: boolean;
 }
 
 export type PiPlanetAssignmentRole = typeof PiPlanetAssignmentRole[keyof typeof PiPlanetAssignmentRole];
