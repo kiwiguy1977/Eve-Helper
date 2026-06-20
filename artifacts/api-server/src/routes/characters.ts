@@ -141,14 +141,13 @@ router.get("/characters/:characterId/skills", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const skills = await getSkills(characterId);
-  const skillsAtLevel5 = skills.skills.filter((s) => s.trained_skill_level === 5).length;
-
-  return res.json({
-    totalSp: skills.total_sp,
-    unallocatedSp: skills.unallocated_sp ?? 0,
-    skillsAtLevel5,
-  });
+  try {
+    const skills = await getSkills(characterId);
+    const skillsAtLevel5 = skills.skills.filter((s) => s.trained_skill_level === 5).length;
+    return res.json({ totalSp: skills.total_sp, unallocatedSp: skills.unallocated_sp ?? 0, skillsAtLevel5 });
+  } catch {
+    return res.json({ totalSp: 0, unallocatedSp: 0, skillsAtLevel5: 0 });
+  }
 });
 
 router.get("/characters/:characterId/implants", requireAuth, async (req, res) => {
@@ -159,11 +158,14 @@ router.get("/characters/:characterId/implants", requireAuth, async (req, res) =>
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const typeIds = await getCharacterImplants(characterId);
-  const implantInfos = await Promise.all(typeIds.map((id) => getImplantTypeInfo(id)));
-  implantInfos.sort((a, b) => a.slot - b.slot);
-
-  return res.json(implantInfos);
+  try {
+    const typeIds = await getCharacterImplants(characterId);
+    const implantInfos = await Promise.all(typeIds.map((id) => getImplantTypeInfo(id)));
+    implantInfos.sort((a, b) => a.slot - b.slot);
+    return res.json(implantInfos);
+  } catch {
+    return res.json([]);
+  }
 });
 
 router.get("/characters/:characterId/clones", requireAuth, async (req, res) => {
@@ -174,23 +176,26 @@ router.get("/characters/:characterId/clones", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const clones = await getCharacterClones(characterId);
-  const allImplantIds = clones.jump_clones.flatMap((jc) => jc.implants);
-  const implantNames = await resolveNames(allImplantIds);
-
-  return res.json({
-    homeLocationId: clones.home_location?.location_id ?? null,
-    jumpClones: clones.jump_clones.map((jc) => ({
-      jumpCloneId: jc.jump_clone_id,
-      locationId: jc.location_id,
-      name: jc.name ?? null,
-      implants: jc.implants.map((tid) => ({
-        typeId: tid,
-        typeName: implantNames.get(tid) ?? `Type ${tid}`,
+  try {
+    const clones = await getCharacterClones(characterId);
+    const allImplantIds = clones.jump_clones.flatMap((jc) => jc.implants);
+    const implantNames = await resolveNames(allImplantIds);
+    return res.json({
+      homeLocationId: clones.home_location?.location_id ?? null,
+      jumpClones: clones.jump_clones.map((jc) => ({
+        jumpCloneId: jc.jump_clone_id,
+        locationId: jc.location_id,
+        name: jc.name ?? null,
+        implants: jc.implants.map((tid) => ({
+          typeId: tid,
+          typeName: implantNames.get(tid) ?? `Type ${tid}`,
+        })),
       })),
-    })),
-    lastCloneJumpDate: clones.last_clone_jump_date ?? null,
-  });
+      lastCloneJumpDate: clones.last_clone_jump_date ?? null,
+    });
+  } catch {
+    return res.json({ homeLocationId: null, jumpClones: [], lastCloneJumpDate: null });
+  }
 });
 
 router.get("/characters/:characterId/loyalty", requireAuth, async (req, res) => {
@@ -201,19 +206,22 @@ router.get("/characters/:characterId/loyalty", requireAuth, async (req, res) => 
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const loyalty = await getCharacterLoyaltyPoints(characterId);
-  const corpIds = loyalty.map((l) => l.corporation_id);
-  const names = await resolveNames(corpIds);
-
-  return res.json(
-    loyalty
-      .map((l) => ({
-        corporationId: l.corporation_id,
-        corporationName: names.get(l.corporation_id) ?? `Corp ${l.corporation_id}`,
-        loyaltyPoints: l.loyalty_points,
-      }))
-      .sort((a, b) => b.loyaltyPoints - a.loyaltyPoints)
-  );
+  try {
+    const loyalty = await getCharacterLoyaltyPoints(characterId);
+    const corpIds = loyalty.map((l) => l.corporation_id);
+    const names = await resolveNames(corpIds);
+    return res.json(
+      loyalty
+        .map((l) => ({
+          corporationId: l.corporation_id,
+          corporationName: names.get(l.corporation_id) ?? `Corp ${l.corporation_id}`,
+          loyaltyPoints: l.loyalty_points,
+        }))
+        .sort((a, b) => b.loyaltyPoints - a.loyaltyPoints)
+    );
+  } catch {
+    return res.json([]);
+  }
 });
 
 router.get("/characters/:characterId/standings", requireAuth, async (req, res) => {
@@ -224,20 +232,23 @@ router.get("/characters/:characterId/standings", requireAuth, async (req, res) =
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const standings = await getCharacterStandings(characterId);
-  const entityIds = standings.map((s) => s.from_id);
-  const names = await resolveNames(entityIds);
-
-  return res.json(
-    standings
-      .map((s) => ({
-        fromId: s.from_id,
-        fromType: s.from_type,
-        fromName: names.get(s.from_id) ?? `Entity ${s.from_id}`,
-        standing: s.standing,
-      }))
-      .sort((a, b) => b.standing - a.standing)
-  );
+  try {
+    const standings = await getCharacterStandings(characterId);
+    const entityIds = standings.map((s) => s.from_id);
+    const names = await resolveNames(entityIds);
+    return res.json(
+      standings
+        .map((s) => ({
+          fromId: s.from_id,
+          fromType: s.from_type,
+          fromName: names.get(s.from_id) ?? `Entity ${s.from_id}`,
+          standing: s.standing,
+        }))
+        .sort((a, b) => b.standing - a.standing)
+    );
+  } catch {
+    return res.json([]);
+  }
 });
 
 router.get("/characters/:characterId/online", requireAuth, async (req, res) => {
@@ -248,14 +259,12 @@ router.get("/characters/:characterId/online", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const online = await getCharacterOnline(characterId);
-
-  return res.json({
-    online: online.online,
-    lastLogin: online.last_login ?? null,
-    lastLogout: online.last_logout ?? null,
-    logins: online.logins ?? 0,
-  });
+  try {
+    const online = await getCharacterOnline(characterId);
+    return res.json({ online: online.online, lastLogin: online.last_login ?? null, lastLogout: online.last_logout ?? null, logins: online.logins ?? 0 });
+  } catch {
+    return res.json({ online: false, lastLogin: null, lastLogout: null, logins: 0 });
+  }
 });
 
 router.get("/characters/:characterId/wallet/journal", requireAuth, async (req, res) => {
@@ -266,31 +275,33 @@ router.get("/characters/:characterId/wallet/journal", requireAuth, async (req, r
     return res.status(403).json({ error: "Not authorized for this character" });
   }
 
-  const journal = await getWalletJournal(characterId);
-
-  const partyIds = new Set<number>();
-  for (const entry of journal) {
-    if (entry.first_party_id) partyIds.add(entry.first_party_id);
-    if (entry.second_party_id) partyIds.add(entry.second_party_id);
+  try {
+    const journal = await getWalletJournal(characterId);
+    const partyIds = new Set<number>();
+    for (const entry of journal) {
+      if (entry.first_party_id) partyIds.add(entry.first_party_id);
+      if (entry.second_party_id) partyIds.add(entry.second_party_id);
+    }
+    const partyNames = await resolveNames([...partyIds]);
+    return res.json(
+      journal.map((entry) => ({
+        id: entry.id,
+        date: entry.date,
+        refType: entry.ref_type,
+        amount: entry.amount ?? 0,
+        balance: entry.balance ?? null,
+        firstPartyId: entry.first_party_id ?? null,
+        firstPartyName: entry.first_party_id ? (partyNames.get(entry.first_party_id) ?? null) : null,
+        secondPartyId: entry.second_party_id ?? null,
+        secondPartyName: entry.second_party_id ? (partyNames.get(entry.second_party_id) ?? null) : null,
+        description: entry.description,
+        reason: entry.reason ?? null,
+        tax: entry.tax ?? null,
+      }))
+    );
+  } catch {
+    return res.json([]);
   }
-  const partyNames = await resolveNames([...partyIds]);
-
-  return res.json(
-    journal.map((entry) => ({
-      id: entry.id,
-      date: entry.date,
-      refType: entry.ref_type,
-      amount: entry.amount ?? 0,
-      balance: entry.balance ?? null,
-      firstPartyId: entry.first_party_id ?? null,
-      firstPartyName: entry.first_party_id ? (partyNames.get(entry.first_party_id) ?? null) : null,
-      secondPartyId: entry.second_party_id ?? null,
-      secondPartyName: entry.second_party_id ? (partyNames.get(entry.second_party_id) ?? null) : null,
-      description: entry.description,
-      reason: entry.reason ?? null,
-      tax: entry.tax ?? null,
-    }))
-  );
 });
 
 export default router;
