@@ -28,12 +28,14 @@ import type {
   CharacterDetail,
   CharacterImplant,
   CharacterOnline,
+  ClearPlannedJobs200,
   Colony,
   ColonyLayout,
   CreateProjectBody,
   DashboardOverview,
   EveCallbackParams,
   EveLoginParams,
+  GenerateJobsResult,
   GetBlueprintMaterialsParams,
   HealthStatus,
   IndustryJob,
@@ -41,16 +43,20 @@ import type {
   LoyaltyEntry,
   MarketOrder,
   PiSummary,
+  PlannedJob,
   Project,
   ProjectSummary,
   SearchBlueprintsParams,
   SessionInfo,
+  ShoppingList,
   SkillSummary,
   Standing,
   SuccessResponse,
   TradeSummary,
   UniverseSearchParams,
   UniverseSearchResult,
+  UpdatePlannedJobStatus200,
+  UpdatePlannedJobStatusBody,
   UpdateProjectBody,
   UserSettings,
   WalletBalance,
@@ -2230,6 +2236,372 @@ export const useDeleteProject = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteProjectMutationOptions(options));
+    }
+
+export const getGeneratePlannedJobsUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/generate-jobs`
+}
+
+/**
+ * @summary Generate planned industry jobs from BOM manufacture nodes
+ */
+export const generatePlannedJobs = async (id: string, options?: RequestInit): Promise<GenerateJobsResult> => {
+
+  return customFetch<GenerateJobsResult>(getGeneratePlannedJobsUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getGeneratePlannedJobsMutationOptions = <TError = ErrorType<SuccessResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generatePlannedJobs>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generatePlannedJobs>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['generatePlannedJobs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generatePlannedJobs>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  generatePlannedJobs(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GeneratePlannedJobsMutationResult = NonNullable<Awaited<ReturnType<typeof generatePlannedJobs>>>
+
+    export type GeneratePlannedJobsMutationError = ErrorType<SuccessResponse>
+
+    /**
+ * @summary Generate planned industry jobs from BOM manufacture nodes
+ */
+export const useGeneratePlannedJobs = <TError = ErrorType<SuccessResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generatePlannedJobs>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generatePlannedJobs>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getGeneratePlannedJobsMutationOptions(options));
+    }
+
+export const getListPlannedJobsUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/jobs`
+}
+
+/**
+ * @summary List all planned jobs for a project
+ */
+export const listPlannedJobs = async (id: string, options?: RequestInit): Promise<PlannedJob[]> => {
+
+  return customFetch<PlannedJob[]>(getListPlannedJobsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlannedJobsQueryKey = (id: string,) => {
+    return [
+    `/api/projects/${id}/jobs`
+    ] as const;
+    }
+
+
+export const getListPlannedJobsQueryOptions = <TData = Awaited<ReturnType<typeof listPlannedJobs>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlannedJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlannedJobsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlannedJobs>>> = ({ signal }) => listPlannedJobs(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlannedJobs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlannedJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlannedJobs>>>
+export type ListPlannedJobsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all planned jobs for a project
+ */
+
+export function useListPlannedJobs<TData = Awaited<ReturnType<typeof listPlannedJobs>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlannedJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlannedJobsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getClearPlannedJobsUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/jobs`
+}
+
+/**
+ * @summary Clear pending/ready planned jobs for a project
+ */
+export const clearPlannedJobs = async (id: string, options?: RequestInit): Promise<ClearPlannedJobs200> => {
+
+  return customFetch<ClearPlannedJobs200>(getClearPlannedJobsUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getClearPlannedJobsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearPlannedJobs>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearPlannedJobs>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['clearPlannedJobs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearPlannedJobs>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  clearPlannedJobs(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearPlannedJobsMutationResult = NonNullable<Awaited<ReturnType<typeof clearPlannedJobs>>>
+
+    export type ClearPlannedJobsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Clear pending/ready planned jobs for a project
+ */
+export const useClearPlannedJobs = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearPlannedJobs>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof clearPlannedJobs>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getClearPlannedJobsMutationOptions(options));
+    }
+
+export const getGetShoppingListUrl = (id: string,) => {
+
+
+
+
+  return `/api/projects/${id}/shopping-list`
+}
+
+/**
+ * @summary Get aggregated deficit shopping list for a project
+ */
+export const getShoppingList = async (id: string, options?: RequestInit): Promise<ShoppingList> => {
+
+  return customFetch<ShoppingList>(getGetShoppingListUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShoppingListQueryKey = (id: string,) => {
+    return [
+    `/api/projects/${id}/shopping-list`
+    ] as const;
+    }
+
+
+export const getGetShoppingListQueryOptions = <TData = Awaited<ReturnType<typeof getShoppingList>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShoppingList>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShoppingListQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShoppingList>>> = ({ signal }) => getShoppingList(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShoppingList>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShoppingListQueryResult = NonNullable<Awaited<ReturnType<typeof getShoppingList>>>
+export type GetShoppingListQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get aggregated deficit shopping list for a project
+ */
+
+export function useGetShoppingList<TData = Awaited<ReturnType<typeof getShoppingList>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShoppingList>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShoppingListQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdatePlannedJobStatusUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/jobs/${jobId}`
+}
+
+/**
+ * @summary Update the status of a planned job
+ */
+export const updatePlannedJobStatus = async (jobId: string,
+    updatePlannedJobStatusBody: UpdatePlannedJobStatusBody, options?: RequestInit): Promise<UpdatePlannedJobStatus200> => {
+
+  return customFetch<UpdatePlannedJobStatus200>(getUpdatePlannedJobStatusUrl(jobId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updatePlannedJobStatusBody,)
+  }
+);}
+
+
+
+
+export const getUpdatePlannedJobStatusMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlannedJobStatus>>, TError,{jobId: string;data: BodyType<UpdatePlannedJobStatusBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlannedJobStatus>>, TError,{jobId: string;data: BodyType<UpdatePlannedJobStatusBody>}, TContext> => {
+
+const mutationKey = ['updatePlannedJobStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlannedJobStatus>>, {jobId: string;data: BodyType<UpdatePlannedJobStatusBody>}> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  updatePlannedJobStatus(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlannedJobStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlannedJobStatus>>>
+    export type UpdatePlannedJobStatusMutationBody = BodyType<UpdatePlannedJobStatusBody>
+    export type UpdatePlannedJobStatusMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update the status of a planned job
+ */
+export const useUpdatePlannedJobStatus = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlannedJobStatus>>, TError,{jobId: string;data: BodyType<UpdatePlannedJobStatusBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlannedJobStatus>>,
+        TError,
+        {jobId: string;data: BodyType<UpdatePlannedJobStatusBody>},
+        TContext
+      > => {
+      return useMutation(getUpdatePlannedJobStatusMutationOptions(options));
     }
 
 export const getGetDashboardOverviewUrl = () => {

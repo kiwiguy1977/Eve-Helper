@@ -363,6 +363,72 @@ export interface UniverseSearchResult {
   category: string;
 }
 
+export interface MaterialSnapshotItem {
+  typeId: number;
+  typeName: string;
+  needed: number;
+  available: number;
+}
+
+export type PlannedJobStatus = typeof PlannedJobStatus[keyof typeof PlannedJobStatus];
+
+
+export const PlannedJobStatus = {
+  pending: 'pending',
+  ready: 'ready',
+  started: 'started',
+  completed: 'completed',
+} as const;
+
+export interface PlannedJob {
+  id: string;
+  projectId: string;
+  characterId: number;
+  characterName: string;
+  itemTypeId: number;
+  itemName: string;
+  quantity: number;
+  /** @nullable */
+  stationId?: number | null;
+  /** @nullable */
+  stationName?: string | null;
+  status: PlannedJobStatus;
+  materialSnapshot: MaterialSnapshotItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GenerateJobsResultItem {
+  id: string;
+  itemName: string;
+  characterName: string;
+  /** @nullable */
+  stationName?: string | null;
+  status: string;
+  materialsCount: number;
+  deficitCount: number;
+}
+
+export interface GenerateJobsResult {
+  created: number;
+  jobs: GenerateJobsResultItem[];
+}
+
+export interface ShoppingListItem {
+  typeId: number;
+  typeName: string;
+  totalNeeded: number;
+  totalAvailable: number;
+  deficit: number;
+  estimatedIsk: number;
+  unitPrice: number;
+}
+
+export interface ShoppingList {
+  items: ShoppingListItem[];
+  totalEstimatedIsk: number;
+}
+
 export type EveLoginParams = {
 /**
  * Optional existing character ID to re-auth
@@ -397,6 +463,30 @@ export type UpdateProjectBody = {
   runs?: number;
   me?: number;
   data?: ProjectData;
+};
+
+export type ClearPlannedJobs200 = {
+  deleted: number;
+};
+
+export type UpdatePlannedJobStatusBodyStatus = typeof UpdatePlannedJobStatusBodyStatus[keyof typeof UpdatePlannedJobStatusBodyStatus];
+
+
+export const UpdatePlannedJobStatusBodyStatus = {
+  pending: 'pending',
+  ready: 'ready',
+  started: 'started',
+  completed: 'completed',
+} as const;
+
+export type UpdatePlannedJobStatusBody = {
+  status: UpdatePlannedJobStatusBodyStatus;
+};
+
+export type UpdatePlannedJobStatus200 = {
+  id: string;
+  status: string;
+  updatedAt: string;
 };
 
 export type UniverseSearchParams = {

@@ -548,6 +548,108 @@ export const DeleteProjectResponse = zod.object({
 
 
 /**
+ * @summary Generate planned industry jobs from BOM manufacture nodes
+ */
+export const GeneratePlannedJobsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GeneratePlannedJobsResponse = zod.object({
+  "created": zod.number(),
+  "jobs": zod.array(zod.object({
+  "id": zod.string(),
+  "itemName": zod.string(),
+  "characterName": zod.string(),
+  "stationName": zod.string().nullish(),
+  "status": zod.string(),
+  "materialsCount": zod.number(),
+  "deficitCount": zod.number()
+}))
+})
+
+
+/**
+ * @summary List all planned jobs for a project
+ */
+export const ListPlannedJobsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ListPlannedJobsResponseItem = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string(),
+  "characterId": zod.number(),
+  "characterName": zod.string(),
+  "itemTypeId": zod.number(),
+  "itemName": zod.string(),
+  "quantity": zod.number(),
+  "stationId": zod.number().nullish(),
+  "stationName": zod.string().nullish(),
+  "status": zod.enum(['pending', 'ready', 'started', 'completed']),
+  "materialSnapshot": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "needed": zod.number(),
+  "available": zod.number()
+})),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListPlannedJobsResponse = zod.array(ListPlannedJobsResponseItem)
+
+
+/**
+ * @summary Clear pending/ready planned jobs for a project
+ */
+export const ClearPlannedJobsParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ClearPlannedJobsResponse = zod.object({
+  "deleted": zod.number()
+})
+
+
+/**
+ * @summary Get aggregated deficit shopping list for a project
+ */
+export const GetShoppingListParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetShoppingListResponse = zod.object({
+  "items": zod.array(zod.object({
+  "typeId": zod.number(),
+  "typeName": zod.string(),
+  "totalNeeded": zod.number(),
+  "totalAvailable": zod.number(),
+  "deficit": zod.number(),
+  "estimatedIsk": zod.number(),
+  "unitPrice": zod.number()
+})),
+  "totalEstimatedIsk": zod.number()
+})
+
+
+/**
+ * @summary Update the status of a planned job
+ */
+export const UpdatePlannedJobStatusParams = zod.object({
+  "jobId": zod.coerce.string()
+})
+
+export const UpdatePlannedJobStatusBody = zod.object({
+  "status": zod.enum(['pending', 'ready', 'started', 'completed'])
+})
+
+export const UpdatePlannedJobStatusResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
  * @summary Multi-character dashboard overview (wallet totals, active jobs, orders summary)
  */
 export const GetDashboardOverviewResponse = zod.object({

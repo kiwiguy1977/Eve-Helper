@@ -28,6 +28,8 @@ tags:
     description: User preferences and settings
   - name: universe
     description: EVE universe search
+  - name: planned-jobs
+    description: Planned manufacturing jobs linked to projects
 paths:
   /healthz:
     get:
@@ -581,6 +583,130 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
+
+  /projects/{id}/generate-jobs:
+    post:
+      operationId: generatePlannedJobs
+      tags: [planned-jobs]
+      summary: Generate planned industry jobs from BOM manufacture nodes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Jobs created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateJobsResult"
+        "400":
+          description: No manufacture nodes found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /projects/{id}/jobs:
+    get:
+      operationId: listPlannedJobs
+      tags: [planned-jobs]
+      summary: List all planned jobs for a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Planned jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlannedJob"
+    delete:
+      operationId: clearPlannedJobs
+      tags: [planned-jobs]
+      summary: Clear pending/ready planned jobs for a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Jobs cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted:
+                    type: integer
+
+  /projects/{id}/shopping-list:
+    get:
+      operationId: getShoppingList
+      tags: [planned-jobs]
+      summary: Get aggregated deficit shopping list for a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Shopping list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingList"
+
+  /jobs/{jobId}:
+    patch:
+      operationId: updatePlannedJobStatus
+      tags: [planned-jobs]
+      summary: Update the status of a planned job
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, ready, started, completed]
+      responses:
+        "200":
+          description: Updated job status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, updatedAt]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                  updatedAt:
+                    type: string
 
   /dashboard/overview:
     get:
@@ -1368,3 +1494,110 @@ components:
         category:
           type: string
           description: Either "solar_system" or "station"
+
+    MaterialSnapshotItem:
+      type: object
+      required: [typeId, typeName, needed, available]
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        needed:
+          type: integer
+        available:
+          type: integer
+
+    PlannedJob:
+      type: object
+      required: [id, projectId, characterId, characterName, itemTypeId, itemName, quantity, status, materialSnapshot, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        characterId:
+          type: integer
+        characterName:
+          type: string
+        itemTypeId:
+          type: integer
+        itemName:
+          type: string
+        quantity:
+          type: integer
+        stationId:
+          type: ["integer", "null"]
+        stationName:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, ready, started, completed]
+        materialSnapshot:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaterialSnapshotItem"
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    GenerateJobsResultItem:
+      type: object
+      required: [id, itemName, characterName, status, materialsCount, deficitCount]
+      properties:
+        id:
+          type: string
+        itemName:
+          type: string
+        characterName:
+          type: string
+        stationName:
+          type: ["string", "null"]
+        status:
+          type: string
+        materialsCount:
+          type: integer
+        deficitCount:
+          type: integer
+
+    GenerateJobsResult:
+      type: object
+      required: [created, jobs]
+      properties:
+        created:
+          type: integer
+        jobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenerateJobsResultItem"
+
+    ShoppingListItem:
+      type: object
+      required: [typeId, typeName, totalNeeded, totalAvailable, deficit, estimatedIsk, unitPrice]
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        totalNeeded:
+          type: integer
+        totalAvailable:
+          type: integer
+        deficit:
+          type: integer
+        estimatedIsk:
+          type: number
+        unitPrice:
+          type: number
+
+    ShoppingList:
+      type: object
+      required: [items, totalEstimatedIsk]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShoppingListItem"
+        totalEstimatedIsk:
+          type: number

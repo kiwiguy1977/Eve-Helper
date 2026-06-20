@@ -1,12 +1,13 @@
 import { useState, useCallback } from "react";
 import { Link, useParams, useLocation } from "wouter";
-import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, getGetProjectQueryKey } from "@workspace/api-client-react";
+import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, useGeneratePlannedJobs, getGetProjectQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings } from "lucide-react";
+import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings, Zap, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 
 interface BomNode {
@@ -157,12 +158,48 @@ export function PlannerDetail() {
   const { data: characterList = [] } = useListCharacters();
   const { data: settings } = useGetSettings();
   const updateProject = useUpdateProject();
+  const generateJobs = useGeneratePlannedJobs();
 
   const [bomNodes, setBomNodes] = useState<BomNode[] | null>(null);
   const [isDirty, setIsDirty] = useState(false);
+  const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
 
   const currentBom = bomNodes ?? (project?.data?.bomNodes as BomNode[] | undefined) ?? [];
   const characters = characterList as Array<{ characterId: number; characterName: string }>;
+
+  function countManufactureNodes(nodes: BomNode[]): number {
+    let count = 0;
+    for (const n of nodes) {
+      if (n.decision === "manufacture" && n.assignedCharacterId !== null) count++;
+      count += countManufactureNodes(n.children);
+    }
+    return count;
+  }
+
+  const manufactureNodeCount = countManufactureNodes(currentBom);
+  const hasManufactureNodes = manufactureNodeCount > 0;
+
+  const handleGenerateJobs = () => {
+    generateJobs.mutate(
+      { id: project!.id },
+      {
+        onSuccess: (result) => {
+          setGenerateDialogOpen(false);
+          toast({
+            title: `${result.created} planned job${result.created !== 1 ? "s" : ""} created`,
+            description: result.jobs.some((j) => j.deficitCount > 0)
+              ? `${result.jobs.filter((j) => j.deficitCount > 0).length} jobs have material deficits — check the shopping list.`
+              : "All jobs have materials on hand!",
+          });
+        },
+        onError: (err: unknown) => {
+          setGenerateDialogOpen(false);
+          const msg = err instanceof Error ? err.message : "Unknown error";
+          toast({ title: "Failed to generate jobs", description: msg, variant: "destructive" });
+        },
+      }
+    );
+  };
 
   const handleNodeChange = useCallback((typeId: number, updated: BomNode) => {
     setBomNodes((prev) => {
@@ -260,7 +297,7 @@ export function PlannerDetail() {
           <h1 className="text-xl font-bold tracking-wider text-primary">{project.name}</h1>
           <p className="text-xs text-muted-foreground">{project.productName}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Badge variant="outline" className="text-xs">{project.runs.toLocaleString()} runs</Badge>
           <Badge variant="outline" className="text-xs">ME {project.me}</Badge>
           {isDirty && (
@@ -268,6 +305,24 @@ export function PlannerDetail() {
               Unsaved
             </Badge>
           )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 border-blue-500/40 text-blue-400 hover:bg-blue-500/10"
+                disabled={!hasManufactureNodes}
+                onClick={() => setGenerateDialogOpen(true)}
+              >
+                <Zap className="h-3.5 w-3.5" /> Generate Tasks
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {hasManufactureNodes
+                ? `Generate industry tasks for ${manufactureNodeCount} manufacture step${manufactureNodeCount !== 1 ? "s" : ""}`
+                : "Set at least one BOM node to Manufacture and assign a character first"}
+            </TooltipContent>
+          </Tooltip>
           <Button
             size="sm"
             className="gap-1.5"
@@ -349,6 +404,15 @@ export function PlannerDetail() {
           )}
         </div>
       </div>
+
+      <GenerateJobsDialog
+        open={generateDialogOpen}
+        onClose={() => setGenerateDialogOpen(false)}
+        onConfirm={handleGenerateJobs}
+        isPending={generateJobs.isPending}
+        manufactureNodeCount={manufactureNodeCount}
+        settings={settings}
+      />
     </div>
   );
 }
@@ -360,4 +424,78 @@ function findNode(nodes: BomNode[], typeId: number): BomNode | null {
     if (found) return found;
   }
   return null;
+}
+
+function GenerateJobsDialog({
+  open,
+  onClose,
+  onConfirm,
+  isPending,
+  manufactureNodeCount,
+  settings,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  isPending: boolean;
+  manufactureNodeCount: number;
+  settings?: { tradeHubName?: string | null; preferredStations?: { category: string; locationId: number; locationName: string }[] | null } | null;
+}) {
+  const station = settings?.preferredStations?.[0];
+  return (
+    <AlertDialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2">
+            <Zap className="h-5 w-5 text-blue-400" /> Generate Industry Tasks
+          </AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <p>
+                This will create{" "}
+                <span className="text-foreground font-medium">{manufactureNodeCount}</span>{" "}
+                planned job{manufactureNodeCount !== 1 ? "s" : ""} from the manufacture steps in this project.
+                Existing pending/ready jobs will be replaced.
+              </p>
+              <div className="rounded-md bg-muted/40 border border-border p-3 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs">
+                  <Building2 className="h-3.5 w-3.5 text-primary/70 shrink-0" />
+                  <span className="text-muted-foreground">Station:</span>
+                  <span className={station ? "text-foreground font-medium" : "italic text-muted-foreground/50"}>
+                    {station ? station.locationName : "None configured — set in Settings"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <TrendingUp className="h-3.5 w-3.5 text-primary/70 shrink-0" />
+                  <span className="text-muted-foreground">Material check:</span>
+                  <span className="text-foreground">
+                    {station ? "Character assets will be checked at the configured station" : "Skipped (no station configured)"}
+                  </span>
+                </div>
+              </div>
+              {!station && (
+                <p className="text-xs">
+                  <Link href="/settings" className="text-primary hover:underline">
+                    Configure a preferred station in Settings
+                  </Link>{" "}
+                  to enable material availability checking.
+                </p>
+              )}
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            className="bg-blue-600 hover:bg-blue-700 gap-1.5"
+            disabled={isPending}
+            onClick={onConfirm}
+          >
+            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PackageCheck className="h-3.5 w-3.5" />}
+            Generate Jobs
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }

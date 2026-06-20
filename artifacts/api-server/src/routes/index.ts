@@ -10,6 +10,7 @@ import assetsRouter from "./assets";
 import blueprintsRouter from "./blueprints";
 import projectsRouter from "./projects";
 import settingsRouter from "./settings";
+import plannedJobsRouter from "./planned-jobs";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(assetsRouter);
 router.use(blueprintsRouter);
 router.use(projectsRouter);
 router.use(settingsRouter);
+router.use(plannedJobsRouter);
 
 export default router;
