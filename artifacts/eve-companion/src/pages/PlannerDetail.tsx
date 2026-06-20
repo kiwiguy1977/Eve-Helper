@@ -21,6 +21,7 @@ interface BomNode {
   decision: "buy" | "manufacture" | "pi";
   piTier: number | null;
   assignedCharacterId: number | null;
+  piShared?: boolean;
   children: BomNode[];
   expanded: boolean;
 }
@@ -110,14 +111,34 @@ function BomRow({
 
         {characters.length > 0 && (
           <Select
-            value={node.assignedCharacterId?.toString() ?? "none"}
-            onValueChange={(v) => onChange({ ...node, assignedCharacterId: v === "none" ? null : parseInt(v) })}
+            value={
+              node.decision === "pi" && node.piShared
+                ? "shared"
+                : node.assignedCharacterId?.toString() ?? "none"
+            }
+            onValueChange={(v) => {
+              if (v === "shared") {
+                onChange({ ...node, piShared: true, assignedCharacterId: null });
+              } else if (v === "none") {
+                onChange({ ...node, piShared: false, assignedCharacterId: null });
+              } else {
+                onChange({ ...node, piShared: false, assignedCharacterId: parseInt(v) });
+              }
+            }}
           >
-            <SelectTrigger className="h-6 w-32 text-xs">
+            <SelectTrigger className="h-6 w-36 text-xs">
               <SelectValue placeholder="Assign…" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">—</SelectItem>
+              {node.decision === "pi" && (
+                <SelectItem value="shared">
+                  <span className="flex items-center gap-1.5">
+                    <Globe className="h-3 w-3 text-green-400" />
+                    Shared (all chars)
+                  </span>
+                </SelectItem>
+              )}
               {characters.map((c) => (
                 <SelectItem key={c.characterId} value={c.characterId.toString()}>
                   {c.characterName}
@@ -125,6 +146,11 @@ function BomRow({
               ))}
             </SelectContent>
           </Select>
+        )}
+        {node.decision === "pi" && node.piShared && (
+          <Badge variant="outline" className="h-5 px-1.5 text-xs border-green-500/40 text-green-400 shrink-0">
+            shared
+          </Badge>
         )}
       </div>
 

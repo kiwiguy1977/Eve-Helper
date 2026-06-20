@@ -16,20 +16,23 @@ function canAccess(project: { ownerCharacterIds: unknown }, sessionIds: number[]
 
 function collectPiNodes(
   nodes: BomNode[]
-): Array<{ typeId: number; typeName: string; quantityNeeded: number; assignedCharacterId: number | null }> {
+): Array<{ typeId: number; typeName: string; quantityNeeded: number; assignedCharacterId: number | null; piShared: boolean }> {
   const result: Array<{
     typeId: number;
     typeName: string;
     quantityNeeded: number;
     assignedCharacterId: number | null;
+    piShared: boolean;
   }> = [];
   for (const node of nodes) {
     if (node.decision === "pi") {
+      // piShared nodes are distributed across all characters (assignedCharacterId = null = round-robin).
       result.push({
         typeId: node.typeId,
         typeName: node.typeName,
         quantityNeeded: node.quantityNeeded,
-        assignedCharacterId: node.assignedCharacterId ?? null,
+        assignedCharacterId: node.piShared ? null : (node.assignedCharacterId ?? null),
+        piShared: node.piShared ?? false,
       });
     }
     if (node.children?.length) {

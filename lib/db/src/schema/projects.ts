@@ -8,6 +8,7 @@ export interface BomNode {
   decision: "buy" | "manufacture" | "pi";
   piTier: number | null;
   assignedCharacterId: number | null;
+  piShared?: boolean;
   children: BomNode[];
   expanded: boolean;
 }
