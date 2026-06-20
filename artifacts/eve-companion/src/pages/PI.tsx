@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useGetPiColonies, getGetPiColoniesQueryKey, useGetPiSummary, getGetPiSummaryQueryKey, useListProjects, useGetPiPlan } from "@workspace/api-client-react";
 import type { PiPlan } from "@workspace/api-client-react";
 import { CharacterSelector } from "@/components/CharacterSelector";
@@ -26,9 +26,23 @@ function formatQty(n: number): string {
   return n.toLocaleString();
 }
 
-function PiPlanCard({ projectId, projectName }: { projectId: string; projectName: string }) {
-  const { data: plan } = useGetPiPlan(projectId);
+function PiPlanCard({
+  projectId,
+  projectName,
+  onStatus,
+}: {
+  projectId: string;
+  projectName: string;
+  onStatus?: (projectId: string, hasPlan: boolean) => void;
+}) {
+  const { data: plan, isLoading } = useGetPiPlan(projectId);
   const piPlan = plan as PiPlan | null | undefined;
+
+  useEffect(() => {
+    if (!isLoading) {
+      onStatus?.(projectId, !!piPlan);
+    }
+  }, [isLoading, piPlan, projectId, onStatus]);
 
   if (!piPlan) return null;
 
@@ -140,6 +154,14 @@ function PiPlanCard({ projectId, projectName }: { projectId: string; projectName
 
 function PlannedPiSection() {
   const { data: projects = [], isLoading } = useListProjects();
+  const [planStatuses, setPlanStatuses] = useState<Record<string, boolean>>({});
+
+  const handlePlanStatus = React.useCallback((projectId: string, hasPlan: boolean) => {
+    setPlanStatuses((prev) => {
+      if (prev[projectId] === hasPlan) return prev;
+      return { ...prev, [projectId]: hasPlan };
+    });
+  }, []);
 
   if (isLoading) {
     return (
@@ -161,14 +183,33 @@ function PlannedPiSection() {
     );
   }
 
+  const allChecked = projects.every((p) => p.id in planStatuses);
+  const anyPlan = Object.values(planStatuses).some(Boolean);
+
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">
-        PI plans saved from the Planner. Open a project to generate or update a plan.
-      </p>
       {projects.map((p) => (
-        <PiPlanCard key={p.id} projectId={p.id} projectName={p.name} />
+        <PiPlanCard
+          key={p.id}
+          projectId={p.id}
+          projectName={p.name}
+          onStatus={handlePlanStatus}
+        />
       ))}
+      {allChecked && !anyPlan && (
+        <div className="py-10 text-center text-muted-foreground border border-dashed border-border rounded-lg text-sm">
+          No PI plans generated yet.{" "}
+          <Link href="/planner">
+            <span className="text-primary hover:text-primary/80 cursor-pointer">Open a project in the Planner</span>
+          </Link>{" "}
+          and click &ldquo;Plan PI&rdquo; to create one.
+        </div>
+      )}
+      {(!allChecked || anyPlan) && (
+        <p className="text-xs text-muted-foreground">
+          PI plans saved from the Planner. Open a project and click &ldquo;Plan PI&rdquo; to generate or update a plan.
+        </p>
+      )}
     </div>
   );
 }

@@ -407,25 +407,24 @@ export function PlannerDetail() {
               Unsaved
             </Badge>
           )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5 border-green-500/40 text-green-400 hover:bg-green-500/10"
-                disabled={!hasPiNodes}
-                onClick={() => setPiPlanOpen(true)}
-              >
-                <Globe className="h-3.5 w-3.5" /> Plan PI
-                {displayedPiPlan && <span className="h-1.5 w-1.5 rounded-full bg-green-400 ml-0.5" />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {hasPiNodes
-                ? `Optimize PI for ${piNodes.length} PI material${piNodes.length !== 1 ? "s" : ""}`
-                : "Set at least one BOM node to PI first"}
-            </TooltipContent>
-          </Tooltip>
+          {hasPiNodes && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 border-green-500/40 text-green-400 hover:bg-green-500/10"
+                  onClick={() => setPiPlanOpen(true)}
+                >
+                  <Globe className="h-3.5 w-3.5" /> Plan PI
+                  {displayedPiPlan && <span className="h-1.5 w-1.5 rounded-full bg-green-400 ml-0.5" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {`Optimize PI for ${piNodes.length} PI material${piNodes.length !== 1 ? "s" : ""}`}
+              </TooltipContent>
+            </Tooltip>
+          )}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

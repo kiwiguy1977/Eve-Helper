@@ -230,14 +230,36 @@ export async function optimizePiPlan(
     });
   }
 
-  let charRoundRobin = 0;
+  // Planet factory caps — realistic CCU4/CCU5 configurations.
+  // Caps prevent demand-sizing (factories = ceil(qtyNeeded/perCycle)) which
+  // inflates planet factory counts to always report 100 % coverage in 1 cycle.
+  // With caps, outputPerCycle is bounded and cyclesNeeded can genuinely be > 1.
+  const MAX_BASIC_FACTORIES = 6;
+  const MAX_ADVANCED_FACTORIES = 9;
+  const MAX_HIGH_TECH_FACTORIES = 6;
 
-  function assignCharacter(assignedId: number | null): number {
-    if (assignedId !== null && characterPlans.has(assignedId)) return assignedId;
-    if (characters.length === 0) return 0;
-    const id = characters[charRoundRobin % characters.length].characterId;
-    charRoundRobin++;
-    return id;
+  // Two independent character round-robins for multi-character distribution:
+  //   extractCharIdx — extraction (tier 1, mixed) planets
+  //   processCharIdx — processing (tier 2/3/4) planets, offset by 1 when
+  //                    multiple characters are available so extraction and
+  //                    processing naturally land on different characters,
+  //                    producing real inter-character transfer requirements.
+  let extractCharIdx = 0;
+  let processCharIdx = characters.length > 1 ? 1 : 0;
+
+  function pickExtractChar(hintId: number | null): PiCharacterPlan | null {
+    if (hintId !== null && characterPlans.has(hintId)) return characterPlans.get(hintId)!;
+    if (characters.length === 0) return null;
+    const charId = characters[extractCharIdx % characters.length].characterId;
+    extractCharIdx++;
+    return characterPlans.get(charId) ?? null;
+  }
+
+  function pickProcessChar(): PiCharacterPlan | null {
+    if (characters.length === 0) return null;
+    const charId = characters[processCharIdx % characters.length].characterId;
+    processCharIdx++;
+    return characterPlans.get(charId) ?? null;
   }
 
   function resolvedName(typeId: number, fallback: string): string {
@@ -251,18 +273,17 @@ export async function optimizePiPlan(
     const schematic = byOutputTypeId.get(node.typeId);
     if (!schematic) continue;
 
-    const outputPerCycle = factoryOutputPerSchedulingCycle(schematic, cycleDuration);
-    const cyclesNeeded = Math.max(1, Math.ceil(node.quantityNeeded / outputPerCycle));
-    const coveragePercent = Math.min(100, Math.round((outputPerCycle / node.quantityNeeded) * 100));
-
+    // Placeholder metrics from a single-factory estimate.
+    // The post-pass back-fills these with real aggregated planet output.
+    const singleFactoryOutput = factoryOutputPerSchedulingCycle(schematic, cycleDuration);
     targetProducts.push({
       typeId: node.typeId,
       typeName: resolvedName(node.typeId, node.typeName),
       quantity: node.quantityNeeded,
       tier,
-      outputPerCycle,
-      cyclesNeeded,
-      coveragePercent,
+      outputPerCycle: singleFactoryOutput,
+      cyclesNeeded: Math.max(1, Math.ceil(node.quantityNeeded / singleFactoryOutput)),
+      coveragePercent: Math.min(100, Math.round((singleFactoryOutput / node.quantityNeeded) * 100)),
     });
 
     const stages: StageNode[] = [];
@@ -275,18 +296,19 @@ export async function optimizePiPlan(
       stages
     );
 
-    const charId = assignCharacter(node.assignedCharacterId);
-    const plan = characterPlans.get(charId);
-    if (!plan) continue;
-
     for (const stage of stages) {
       if (stage.tier === 1) {
+        // Extraction + basic factories (mixed planet).
+        // Honour the user's BOM character assignment for extraction stages.
+        const plan = pickExtractChar(node.assignedCharacterId);
+        if (!plan) continue;
         for (const p0 of stage.inputP0) {
           const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
-          const basicFactoriesNeeded = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
+          // Cap at MAX_BASIC_FACTORIES so outputPerCycle reflects a real planet.
+          const basicFactories = Math.max(1, Math.min(MAX_BASIC_FACTORIES, Math.ceil(stage.qtyNeeded / perCycle)));
           const yieldPerHead = extractorYieldPerHead(cycleDuration);
           const extractorHeads = Math.max(1, Math.ceil(p0.qtyNeeded / yieldPerHead));
-          const totalPins = extractorHeads + basicFactoriesNeeded + 1;
+          const totalPins = extractorHeads + basicFactories + 1;
           const planetTypes = P0_PLANET_TYPES[p0.typeId] ?? ["barren"];
           plan.planets.push({
             planetType: planetTypes[0],
@@ -297,21 +319,23 @@ export async function optimizePiPlan(
               typeName: resolvedName(stage.typeId, `P1:${stage.typeId}`),
             },
             extractorHeads,
-            basicFactories: basicFactoriesNeeded,
+            basicFactories,
             advancedFactories: 0,
             highTechFactories: 0,
             ccuLevel: computeCcuLevel(totalPins),
             outputTypeId: stage.typeId,
             outputTypeName: resolvedName(stage.typeId, `P1:${stage.typeId}`),
-            outputPerCycle: Math.min(
-              stage.qtyNeeded,
-              perCycle * basicFactoriesNeeded
-            ),
+            outputPerCycle: perCycle * basicFactories,
           });
         }
-      } else if (stage.tier === 2) {
+      } else if (stage.tier === 2 || stage.tier === 3) {
+        // P2/P3: Advanced Factories. Assigned to the processing round-robin
+        // (offset from extraction) so different characters handle extraction
+        // and processing, producing meaningful inter-character transfers.
+        const plan = pickProcessChar();
+        if (!plan) continue;
         const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
-        const advancedFactories = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
+        const advancedFactories = Math.max(1, Math.min(MAX_ADVANCED_FACTORIES, Math.ceil(stage.qtyNeeded / perCycle)));
         const totalPins = advancedFactories + 1;
         plan.planets.push({
           planetType: "barren",
@@ -324,32 +348,15 @@ export async function optimizePiPlan(
           highTechFactories: 0,
           ccuLevel: computeCcuLevel(totalPins),
           outputTypeId: stage.typeId,
-          outputTypeName: resolvedName(stage.typeId, `P2:${stage.typeId}`),
-          outputPerCycle: Math.min(stage.qtyNeeded, perCycle * advancedFactories),
-        });
-      } else if (stage.tier === 3) {
-        // P3: Advanced Factories (same building as P2, different schematic)
-        const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
-        const advancedFactories = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
-        const totalPins = advancedFactories + 1;
-        plan.planets.push({
-          planetType: "barren",
-          role: "processing",
-          extractedResource: null,
-          p1Product: null,
-          extractorHeads: 0,
-          basicFactories: 0,
-          advancedFactories,
-          highTechFactories: 0,
-          ccuLevel: computeCcuLevel(totalPins),
-          outputTypeId: stage.typeId,
-          outputTypeName: resolvedName(stage.typeId, `P3:${stage.typeId}`),
-          outputPerCycle: Math.min(stage.qtyNeeded, perCycle * advancedFactories),
+          outputTypeName: resolvedName(stage.typeId, `P${stage.tier}:${stage.typeId}`),
+          outputPerCycle: perCycle * advancedFactories,
         });
       } else if (stage.tier === 4) {
-        // P4: High-Tech Factories — the only tier that uses high-tech buildings
+        // P4: High-Tech Factories — only tier that uses the high-tech building.
+        const plan = pickProcessChar();
+        if (!plan) continue;
         const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
-        const highTechFactories = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
+        const highTechFactories = Math.max(1, Math.min(MAX_HIGH_TECH_FACTORIES, Math.ceil(stage.qtyNeeded / perCycle)));
         const totalPins = highTechFactories + 1;
         plan.planets.push({
           planetType: "barren",
@@ -363,7 +370,7 @@ export async function optimizePiPlan(
           ccuLevel: computeCcuLevel(totalPins),
           outputTypeId: stage.typeId,
           outputTypeName: resolvedName(stage.typeId, `P4:${stage.typeId}`),
-          outputPerCycle: Math.min(stage.qtyNeeded, perCycle * highTechFactories),
+          outputPerCycle: perCycle * highTechFactories,
         });
       }
     }
