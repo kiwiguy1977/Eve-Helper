@@ -4,7 +4,7 @@ import type { UserSettingsData } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { logger } from "../lib/logger";
-import { resolveNames } from "../lib/esi";
+import { resolveNames, getValidAccessToken } from "../lib/esi";
 
 const router = Router();
 
@@ -63,38 +63,89 @@ router.get("/universe/search", requireAuth, async (req, res) => {
   if (q.length < 3) return res.json([]);
 
   const categories = category.split(",").map((c) => c.trim()).filter(Boolean);
+  const publicCats = categories.filter((c) => c !== "structure");
+  const includeStructures = categories.includes("structure");
 
   try {
-    const params = new URLSearchParams({ search: q, strict: "false" });
-    for (const cat of categories) params.append("categories", cat);
+    const results: Array<{ id: number; name: string; category: string }> = [];
 
-    const esiRes = await fetch(`${ESI_BASE}/search/?${params.toString()}`, {
-      headers: { Accept: "application/json" },
-    });
-    if (!esiRes.ok) return res.json([]);
+    // Public search for systems and stations
+    if (publicCats.length > 0) {
+      const params = new URLSearchParams({ search: q, strict: "false" });
+      for (const cat of publicCats) params.append("categories", cat);
 
-    const data = (await esiRes.json()) as {
-      solar_system?: number[];
-      station?: number[];
-    };
+      const esiRes = await fetch(`${ESI_BASE}/search/?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+      });
 
-    const systemIds = data.solar_system ?? [];
-    const stationIds = data.station ?? [];
-    const ids = [...systemIds, ...stationIds].slice(0, 50);
+      if (esiRes.ok) {
+        const data = (await esiRes.json()) as {
+          solar_system?: number[];
+          station?: number[];
+        };
+        const systemIds = data.solar_system ?? [];
+        const stationIds = data.station ?? [];
+        const publicIds = [...systemIds, ...stationIds].slice(0, 40);
 
-    if (ids.length === 0) return res.json([]);
+        if (publicIds.length > 0) {
+          const names = await resolveNames(publicIds);
+          for (const id of publicIds) {
+            results.push({
+              id,
+              name: names.get(id) ?? `ID ${id}`,
+              category: systemIds.includes(id) ? "solar_system" : "station",
+            });
+          }
+        }
+      }
+    }
 
-    const names = await resolveNames(ids);
+    // Authenticated structure search
+    if (includeStructures) {
+      const primaryCharacterId = req.session.characterIds?.[0];
+      if (primaryCharacterId) {
+        try {
+          const token = await getValidAccessToken(primaryCharacterId);
+          const structParams = new URLSearchParams({ categories: "structure", search: q, strict: "false" });
+          const structRes = await fetch(
+            `${ESI_BASE}/characters/${primaryCharacterId}/search/?${structParams.toString()}`,
+            { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }
+          );
 
-    const results = ids
-      .map((id) => ({
-        id,
-        name: names.get(id) ?? `ID ${id}`,
-        category: systemIds.includes(id) ? "solar_system" : "station",
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+          if (structRes.ok) {
+            const structData = (await structRes.json()) as { structure?: number[] };
+            const structIds = (structData.structure ?? []).slice(0, 20);
 
-    return res.json(results);
+            if (structIds.length > 0) {
+              // Resolve structure names individually (requires auth)
+              const structNames = await Promise.all(
+                structIds.map(async (id) => {
+                  try {
+                    const r = await fetch(`${ESI_BASE}/universe/structures/${id}/`, {
+                      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+                    });
+                    if (!r.ok) return { id, name: `Structure ${id}` };
+                    const info = (await r.json()) as { name: string };
+                    return { id, name: info.name };
+                  } catch {
+                    return { id, name: `Structure ${id}` };
+                  }
+                })
+              );
+
+              for (const { id, name } of structNames) {
+                results.push({ id, name, category: "structure" });
+              }
+            }
+          }
+        } catch (err) {
+          logger.warn({ err }, "Structure search failed (may lack scope)");
+        }
+      }
+    }
+
+    results.sort((a, b) => a.name.localeCompare(b.name));
+    return res.json(results.slice(0, 50));
   } catch (err) {
     logger.error({ err, q }, "Universe search failed");
     return res.status(500).json({ error: "Search failed" });

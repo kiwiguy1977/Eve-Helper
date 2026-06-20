@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
-import { useListProjects, useCreateProject, useDeleteProject, useSearchBlueprints, getSearchBlueprintsQueryKey } from "@workspace/api-client-react";
+import { Link, useLocation } from "wouter";
+import { useListProjects, useCreateProject, useDeleteProject, useSearchBlueprints, useGetSettings, getSearchBlueprintsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, ClipboardList, Search, Loader2 } from "lucide-react";
+import { Plus, Trash2, ClipboardList, Search, Loader2, MapPin, TrendingUp, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ export function Planner() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: projects = [], isLoading } = useListProjects();
+  const { data: settings } = useGetSettings();
   const deleteProject = useDeleteProject();
   const createProject = useCreateProject();
 
@@ -86,6 +87,36 @@ export function Planner() {
           <Plus className="h-4 w-4" />
           New Project
         </Button>
+      </div>
+
+      {/* Settings context bar */}
+      <div className="flex items-center gap-4 px-3 py-2 rounded-md bg-muted/30 border border-border text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <MapPin className="h-3.5 w-3.5 text-primary/70" />
+          <span className="text-foreground/70">Home:</span>
+          <span className={settings?.homeSystemName ? "text-foreground" : "text-muted-foreground/50 italic"}>
+            {settings?.homeSystemName ?? "Not set"}
+          </span>
+        </span>
+        <span className="text-border">|</span>
+        <span className="flex items-center gap-1.5">
+          <TrendingUp className="h-3.5 w-3.5 text-primary/70" />
+          <span className="text-foreground/70">Market:</span>
+          <span className={settings?.tradeHubName ? "text-foreground" : "text-muted-foreground/50 italic"}>
+            {settings?.tradeHubName ?? "Not set"}
+          </span>
+        </span>
+        {(!settings?.homeSystemId || !settings?.tradeHubId) && (
+          <>
+            <span className="text-border">|</span>
+            <Link href="/settings">
+              <span className="flex items-center gap-1 text-primary hover:text-primary/80 transition-colors cursor-pointer">
+                <Settings className="h-3 w-3" />
+                Configure in Settings →
+              </span>
+            </Link>
+          </>
+        )}
       </div>
 
       {isLoading ? (

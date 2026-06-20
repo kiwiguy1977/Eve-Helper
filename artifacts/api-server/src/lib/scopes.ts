@@ -17,6 +17,7 @@ export const REQUIRED_SCOPES = [
   "esi-markets.structure_markets.v1",
   "esi-bookmarks.read_character_bookmarks.v1",
   "esi-calendar.read_calendar_events.v1",
+  "esi-universe.read_structures.v1",
 ];
 
 export const REQUIRED_SCOPES_STRING = REQUIRED_SCOPES.join(" ");

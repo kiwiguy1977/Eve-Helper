@@ -241,8 +241,8 @@ export function Settings() {
             label="Trade Hub Station"
             value={draft.tradeHubId}
             valueName={draft.tradeHubName}
-            category="station"
-            placeholder="Search for a station…"
+            category="station,structure"
+            placeholder="Search for a station or structure…"
             onSelect={(r) => updateDraft({ tradeHubId: r.id, tradeHubName: r.name })}
             onClear={() => updateDraft({ tradeHubId: null, tradeHubName: null })}
           />
@@ -269,8 +269,8 @@ export function Settings() {
                 label={label}
                 value={existing?.locationId ?? null}
                 valueName={existing?.locationName ?? null}
-                category="station"
-                placeholder={`Search for a station (${label})…`}
+                category="station,structure"
+                placeholder={`Search for a station or structure (${label})…`}
                 onSelect={(r) => setStation(key, r)}
                 onClear={() => setStation(key, null)}
               />

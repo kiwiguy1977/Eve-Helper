@@ -1,8 +1,8 @@
 import { useState, useCallback } from "react";
-import { useParams, useLocation } from "wouter";
-import { useGetProject, useUpdateProject, useListCharacters, getGetProjectQueryKey } from "@workspace/api-client-react";
+import { Link, useParams, useLocation } from "wouter";
+import { useGetProject, useUpdateProject, useListCharacters, useGetSettings, getGetProjectQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Save, ChevronDown, ChevronRight, Loader2, RefreshCw, TrendingUp, Building2, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -155,6 +155,7 @@ export function PlannerDetail() {
     query: { queryKey: getGetProjectQueryKey(id) },
   });
   const { data: characterList = [] } = useListCharacters();
+  const { data: settings } = useGetSettings();
   const updateProject = useUpdateProject();
 
   const [bomNodes, setBomNodes] = useState<BomNode[] | null>(null);
@@ -277,6 +278,38 @@ export function PlannerDetail() {
             Save
           </Button>
         </div>
+      </div>
+
+      {/* Settings context bar */}
+      <div className="flex items-center gap-4 px-3 py-2 rounded-md bg-muted/30 border border-border text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <TrendingUp className="h-3.5 w-3.5 text-primary/70" />
+          <span className="text-foreground/70">Market prices from:</span>
+          <span className={settings?.tradeHubName ? "text-foreground font-medium" : "italic text-muted-foreground/50"}>
+            {settings?.tradeHubName ?? "Not configured"}
+          </span>
+        </span>
+        {settings?.preferredStations && settings.preferredStations.length > 0 && (
+          <>
+            <span className="text-border">|</span>
+            <span className="flex items-center gap-1.5">
+              <Building2 className="h-3.5 w-3.5 text-primary/70" />
+              <span className="text-foreground/70">Preferred stations configured:</span>
+              <span className="text-foreground font-medium">{settings.preferredStations.length}</span>
+            </span>
+          </>
+        )}
+        {!settings?.tradeHubId && (
+          <>
+            <span className="text-border">|</span>
+            <Link href="/settings">
+              <span className="flex items-center gap-1 text-primary hover:text-primary/80 transition-colors cursor-pointer">
+                <Settings className="h-3 w-3" />
+                Configure in Settings →
+              </span>
+            </Link>
+          </>
+        )}
       </div>
 
       {/* Legend */}
