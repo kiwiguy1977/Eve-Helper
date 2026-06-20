@@ -15,6 +15,7 @@ import { Assets } from "@/pages/Assets";
 import { Wiki } from "@/pages/Wiki";
 import { Planner } from "@/pages/Planner";
 import { PlannerDetail } from "@/pages/PlannerDetail";
+import { Settings } from "@/pages/Settings";
 import { useGetMe } from "@workspace/api-client-react";
 
 const queryClient = new QueryClient({
@@ -64,6 +65,7 @@ function AppRouter() {
               <Route path="/wiki" component={Wiki} />
               <Route path="/planner" component={Planner} />
               <Route path="/planner/:id" component={PlannerDetail} />
+              <Route path="/settings" component={Settings} />
               <Route component={NotFound} />
             </Switch>
           </AppLayout>

@@ -677,3 +677,65 @@ export const GetWalletJournalResponseItem = zod.object({
 export const GetWalletJournalResponse = zod.array(GetWalletJournalResponseItem)
 
 
+/**
+ * @summary Get user settings for the current session's primary character
+ */
+export const GetSettingsResponse = zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "tradeHubId": zod.number().nullable(),
+  "tradeHubName": zod.string().nullable(),
+  "preferredStations": zod.array(zod.object({
+  "category": zod.string().describe('Build category key (e.g. t1_ships, t2_modules, reactions)'),
+  "locationId": zod.number(),
+  "locationName": zod.string()
+}))
+})
+
+
+/**
+ * @summary Save user settings
+ */
+export const UpdateSettingsBody = zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "tradeHubId": zod.number().nullable(),
+  "tradeHubName": zod.string().nullable(),
+  "preferredStations": zod.array(zod.object({
+  "category": zod.string().describe('Build category key (e.g. t1_ships, t2_modules, reactions)'),
+  "locationId": zod.number(),
+  "locationName": zod.string()
+}))
+})
+
+export const UpdateSettingsResponse = zod.object({
+  "homeSystemId": zod.number().nullable(),
+  "homeSystemName": zod.string().nullable(),
+  "tradeHubId": zod.number().nullable(),
+  "tradeHubName": zod.string().nullable(),
+  "preferredStations": zod.array(zod.object({
+  "category": zod.string().describe('Build category key (e.g. t1_ships, t2_modules, reactions)'),
+  "locationId": zod.number(),
+  "locationName": zod.string()
+}))
+})
+
+
+/**
+ * @summary Type-ahead search for solar systems and stations
+ */
+export const universeSearchQueryCategoryDefault = `solar_system,station`;
+
+export const UniverseSearchQueryParams = zod.object({
+  "q": zod.coerce.string(),
+  "category": zod.coerce.string().default(universeSearchQueryCategoryDefault)
+})
+
+export const UniverseSearchResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "category": zod.string().describe('Either \"solar_system\" or \"station\"')
+})
+export const UniverseSearchResponse = zod.array(UniverseSearchResponseItem)
+
+

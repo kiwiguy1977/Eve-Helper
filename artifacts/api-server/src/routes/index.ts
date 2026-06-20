@@ -9,6 +9,7 @@ import dashboardRouter from "./dashboard";
 import assetsRouter from "./assets";
 import blueprintsRouter from "./blueprints";
 import projectsRouter from "./projects";
+import settingsRouter from "./settings";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(dashboardRouter);
 router.use(assetsRouter);
 router.use(blueprintsRouter);
 router.use(projectsRouter);
+router.use(settingsRouter);
 
 export default router;

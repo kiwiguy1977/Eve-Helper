@@ -24,6 +24,10 @@ tags:
     description: Personal asset inventory
   - name: planner
     description: Production project planner
+  - name: settings
+    description: User preferences and settings
+  - name: universe
+    description: EVE universe search
 paths:
   /healthz:
     get:
@@ -713,6 +717,62 @@ paths:
                 items:
                   $ref: "#/components/schemas/WalletJournalEntry"
 
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get user settings for the current session's primary character
+      responses:
+        "200":
+          description: User settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Save user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserSettings"
+      responses:
+        "200":
+          description: Saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+
+  /universe/search:
+    get:
+      operationId: universeSearch
+      tags: [universe]
+      summary: Type-ahead search for solar systems and stations
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+            default: solar_system,station
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UniverseSearchResult"
+
 components:
   schemas:
     HealthStatus:
@@ -1267,3 +1327,44 @@ components:
           type: ["string", "null"]
         tax:
           type: ["number", "null"]
+
+    PreferredStation:
+      type: object
+      required: [category, locationId, locationName]
+      properties:
+        category:
+          type: string
+          description: Build category key (e.g. t1_ships, t2_modules, reactions)
+        locationId:
+          type: integer
+        locationName:
+          type: string
+
+    UserSettings:
+      type: object
+      required: [homeSystemId, homeSystemName, tradeHubId, tradeHubName, preferredStations]
+      properties:
+        homeSystemId:
+          type: ["integer", "null"]
+        homeSystemName:
+          type: ["string", "null"]
+        tradeHubId:
+          type: ["integer", "null"]
+        tradeHubName:
+          type: ["string", "null"]
+        preferredStations:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreferredStation"
+
+    UniverseSearchResult:
+      type: object
+      required: [id, name, category]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+          description: Either "solar_system" or "station"

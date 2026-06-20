@@ -337,6 +337,32 @@ export interface WalletJournalEntry {
   tax?: number | null;
 }
 
+export interface PreferredStation {
+  /** Build category key (e.g. t1_ships, t2_modules, reactions) */
+  category: string;
+  locationId: number;
+  locationName: string;
+}
+
+export interface UserSettings {
+  /** @nullable */
+  homeSystemId: number | null;
+  /** @nullable */
+  homeSystemName: string | null;
+  /** @nullable */
+  tradeHubId: number | null;
+  /** @nullable */
+  tradeHubName: string | null;
+  preferredStations: PreferredStation[];
+}
+
+export interface UniverseSearchResult {
+  id: number;
+  name: string;
+  /** Either "solar_system" or "station" */
+  category: string;
+}
+
 export type EveLoginParams = {
 /**
  * Optional existing character ID to re-auth
@@ -371,5 +397,10 @@ export type UpdateProjectBody = {
   runs?: number;
   me?: number;
   data?: ProjectData;
+};
+
+export type UniverseSearchParams = {
+q: string;
+category?: string;
 };
 
