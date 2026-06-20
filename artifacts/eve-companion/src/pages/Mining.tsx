@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
 import { Pickaxe, Plus, Trash2, CheckCircle2, ChevronDown, ChevronRight, Loader2, AlertTriangle, User, TrendingUp } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetMineralList,
   useGetMiningRecommendations,
@@ -11,6 +12,7 @@ import {
   useGetSettings,
   useListCharacters,
   getGetMiningRecommendationsQueryKey,
+  getGetProjectQueryKey,
 } from "@workspace/api-client-react";
 import type { MiningSystemRecommendation, MiningAssignment, OreRecommendation } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -172,6 +174,74 @@ function SystemCard({
   );
 }
 
+function CompleteDialog({
+  assignment,
+  onConfirm,
+  onCancel,
+}: {
+  assignment: MiningAssignment;
+  onConfirm: (quantityDone: number) => void;
+  onCancel: () => void;
+}) {
+  const defaultQty = (assignment.quantityDone ?? 0) > 0 ? assignment.quantityDone! : assignment.quantityTarget;
+  const [qty, setQty] = useState(String(defaultQty));
+
+  const handleConfirm = () => {
+    const n = parseInt(qty, 10);
+    if (!n || n < 1) return;
+    onConfirm(n);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onCancel}>
+      <div
+        className="bg-background border border-border rounded-xl p-6 w-full max-w-sm space-y-4 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div>
+          <h3 className="font-semibold text-foreground">Mark as Complete</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {assignment.oreName} → {assignment.mineralName} in {assignment.systemName}
+          </p>
+          {assignment.projectId && (
+            <p className="text-xs text-blue-400 mt-1">
+              This will add the quantity to your project's BOM inventory.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">
+            Quantity mined ({assignment.mineralName})
+          </label>
+          <Input
+            type="number"
+            min={1}
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            className="w-full"
+            autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter") handleConfirm(); }}
+          />
+          <p className="text-xs text-muted-foreground">
+            Target: {assignment.quantityTarget.toLocaleString()} units
+          </p>
+        </div>
+
+        <div className="flex gap-2 pt-1">
+          <Button variant="outline" className="flex-1" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button className="flex-1" onClick={handleConfirm}>
+            <CheckCircle2 className="h-4 w-4 mr-1.5" />
+            Complete
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AssignmentRow({
   assignment,
   onUpdate,
@@ -183,6 +253,7 @@ function AssignmentRow({
 }) {
   const [editQty, setEditQty] = useState(false);
   const [localQty, setLocalQty] = useState(String(assignment.quantityDone));
+  const [showCompleteDialog, setShowCompleteDialog] = useState(false);
 
   const handleQtyBlur = () => {
     setEditQty(false);
@@ -193,82 +264,94 @@ function AssignmentRow({
   };
 
   return (
-    <div className="flex items-center gap-3 py-3 px-4 border border-border rounded-lg">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-medium text-foreground">{assignment.oreName}</span>
-          <span className="text-xs text-muted-foreground">→ {assignment.mineralName}</span>
-          <span className="text-xs text-muted-foreground">in {assignment.systemName}</span>
-          {assignment.characterName && (
-            <span className="text-xs text-muted-foreground flex items-center gap-0.5">
-              <User className="h-3 w-3" />{assignment.characterName}
-            </span>
-          )}
-          <Badge
-            variant="outline"
-            className={`text-xs border ${STATUS_COLORS[assignment.status] ?? ""}`}
-          >
-            {assignment.status}
-          </Badge>
-        </div>
-        <div className="mt-1.5 space-y-1">
-          <ProgressBar done={assignment.quantityDone} total={assignment.quantityTarget} />
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            {editQty ? (
-              <input
-                className="w-24 bg-background border border-border rounded px-1 py-0.5 text-xs text-foreground"
-                value={localQty}
-                autoFocus
-                onChange={(e) => setLocalQty(e.target.value)}
-                onBlur={handleQtyBlur}
-                onKeyDown={(e) => { if (e.key === "Enter") handleQtyBlur(); }}
-              />
-            ) : (
-              <button
-                className="hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
-                onClick={() => { setLocalQty(String(assignment.quantityDone)); setEditQty(true); }}
-              >
-                {assignment.quantityDone.toLocaleString()}
-              </button>
+    <>
+      {showCompleteDialog && (
+        <CompleteDialog
+          assignment={assignment}
+          onConfirm={(qty) => {
+            setShowCompleteDialog(false);
+            onUpdate(assignment.id, "complete", qty);
+          }}
+          onCancel={() => setShowCompleteDialog(false)}
+        />
+      )}
+      <div className="flex items-center gap-3 py-3 px-4 border border-border rounded-lg">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-medium text-foreground">{assignment.oreName}</span>
+            <span className="text-xs text-muted-foreground">→ {assignment.mineralName}</span>
+            <span className="text-xs text-muted-foreground">in {assignment.systemName}</span>
+            {assignment.characterName && (
+              <span className="text-xs text-muted-foreground flex items-center gap-0.5">
+                <User className="h-3 w-3" />{assignment.characterName}
+              </span>
             )}
-            <span>/ {assignment.quantityTarget.toLocaleString()} units</span>
+            <Badge
+              variant="outline"
+              className={`text-xs border ${STATUS_COLORS[assignment.status] ?? ""}`}
+            >
+              {assignment.status}
+            </Badge>
+          </div>
+          <div className="mt-1.5 space-y-1">
+            <ProgressBar done={assignment.quantityDone} total={assignment.quantityTarget} />
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              {editQty ? (
+                <input
+                  className="w-24 bg-background border border-border rounded px-1 py-0.5 text-xs text-foreground"
+                  value={localQty}
+                  autoFocus
+                  onChange={(e) => setLocalQty(e.target.value)}
+                  onBlur={handleQtyBlur}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleQtyBlur(); }}
+                />
+              ) : (
+                <button
+                  className="hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+                  onClick={() => { setLocalQty(String(assignment.quantityDone)); setEditQty(true); }}
+                >
+                  {assignment.quantityDone.toLocaleString()}
+                </button>
+              )}
+              <span>/ {assignment.quantityTarget.toLocaleString()} units</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="flex items-center gap-1 flex-shrink-0">
-        {assignment.status === "planned" && (
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {assignment.status === "planned" && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 text-blue-400 hover:text-blue-300"
+              title="Mark active"
+              onClick={() => onUpdate(assignment.id, "active")}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {assignment.status !== "complete" && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 text-green-400 hover:text-green-300"
+              title="Mark complete"
+              onClick={() => setShowCompleteDialog(true)}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />
+            </Button>
+          )}
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7 text-blue-400 hover:text-blue-300"
-            title="Mark active"
-            onClick={() => onUpdate(assignment.id, "active")}
+            className="h-7 w-7 text-destructive hover:text-destructive"
+            onClick={() => onDelete(assignment.id)}
           >
-            <ChevronRight className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5" />
           </Button>
-        )}
-        {assignment.status !== "complete" && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-green-400 hover:text-green-300"
-            title="Mark complete"
-            onClick={() => onUpdate(assignment.id, "complete")}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />
-          </Button>
-        )}
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 text-destructive hover:text-destructive"
-          onClick={() => onDelete(assignment.id)}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -382,6 +465,7 @@ export function Mining() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: settings } = useGetSettings();
   const { data: minerals = [] } = useGetMineralList();
@@ -512,8 +596,14 @@ export function Mining() {
     async (id: string, status: string, quantityDone?: number) => {
       await updateAssignment.mutateAsync({ id, data: { status: status as "planned" | "active" | "complete", quantityDone } });
       await refetchAssignments();
+      if (status === "complete") {
+        const completed = assignments.find((a) => a.id === id);
+        if (completed?.projectId) {
+          queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(completed.projectId) });
+        }
+      }
     },
-    [updateAssignment, refetchAssignments]
+    [updateAssignment, refetchAssignments, assignments, queryClient]
   );
 
   const handleDelete = useCallback(
