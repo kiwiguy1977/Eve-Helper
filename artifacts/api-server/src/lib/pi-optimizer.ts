@@ -327,7 +327,27 @@ export async function optimizePiPlan(
           outputTypeName: resolvedName(stage.typeId, `P2:${stage.typeId}`),
           outputPerCycle: Math.min(stage.qtyNeeded, perCycle * advancedFactories),
         });
-      } else if (stage.tier === 3 || stage.tier === 4) {
+      } else if (stage.tier === 3) {
+        // P3: Advanced Factories (same building as P2, different schematic)
+        const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
+        const advancedFactories = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
+        const totalPins = advancedFactories + 1;
+        plan.planets.push({
+          planetType: "barren",
+          role: "processing",
+          extractedResource: null,
+          p1Product: null,
+          extractorHeads: 0,
+          basicFactories: 0,
+          advancedFactories,
+          highTechFactories: 0,
+          ccuLevel: computeCcuLevel(totalPins),
+          outputTypeId: stage.typeId,
+          outputTypeName: resolvedName(stage.typeId, `P3:${stage.typeId}`),
+          outputPerCycle: Math.min(stage.qtyNeeded, perCycle * advancedFactories),
+        });
+      } else if (stage.tier === 4) {
+        // P4: High-Tech Factories — the only tier that uses high-tech buildings
         const perCycle = factoryOutputPerSchedulingCycle(stage.schematic!, cycleDuration);
         const highTechFactories = Math.max(1, Math.ceil(stage.qtyNeeded / perCycle));
         const totalPins = highTechFactories + 1;
@@ -342,10 +362,7 @@ export async function optimizePiPlan(
           highTechFactories,
           ccuLevel: computeCcuLevel(totalPins),
           outputTypeId: stage.typeId,
-          outputTypeName: resolvedName(
-            stage.typeId,
-            `P${stage.tier}:${stage.typeId}`
-          ),
+          outputTypeName: resolvedName(stage.typeId, `P4:${stage.typeId}`),
           outputPerCycle: Math.min(stage.qtyNeeded, perCycle * highTechFactories),
         });
       }
@@ -394,6 +411,27 @@ export async function optimizePiPlan(
     }
   }
 
+  // Post-pass: update targetProducts metrics from actual planet allocations.
+  // Initial values used a single-factory estimate; here we aggregate total
+  // planned output across all assigned planets so the UI shows real coverage.
+  const actualOutputByTypeId = new Map<number, number>();
+  for (const cp of characterPlans.values()) {
+    for (const planet of cp.planets) {
+      actualOutputByTypeId.set(
+        planet.outputTypeId,
+        (actualOutputByTypeId.get(planet.outputTypeId) ?? 0) + planet.outputPerCycle
+      );
+    }
+  }
+  for (const tp of targetProducts) {
+    const totalOutput = actualOutputByTypeId.get(tp.typeId) ?? 0;
+    if (totalOutput > 0) {
+      tp.outputPerCycle = totalOutput;
+      tp.cyclesNeeded = Math.max(1, Math.ceil(tp.quantity / totalOutput));
+      tp.coveragePercent = Math.min(100, Math.round((totalOutput / tp.quantity) * 100));
+    }
+  }
+
   const neededPlanetTypes = new Set<string>();
   for (const charPlan of characterPlans.values()) {
     for (const planet of charPlan.planets) {
@@ -417,17 +455,16 @@ export async function optimizePiPlan(
 }
 
 /**
- * Performs BFS up to `maxDepth` jumps from homeSystemId.
- * Returns a distMap (systemId -> minimum jumps) for all discovered systems,
- * plus a cache of system infos fetched along the way.
+ * BFS up to depth 3 from homeSystemId.
  *
- * Frontier sizes are bounded per level to avoid excessive ESI calls:
- *   level 1 — all direct neighbours (≤ 15)
- *   level 2 — up to LEVEL2_CAP new systems
- *   level 3 — up to LEVEL3_CAP new systems
+ * All systems reachable within 3 jumps are explored exhaustively — no cap on
+ * frontier size.  distMap guarantees that each system is visited at most once
+ * and always at its shortest jump distance.  Only the final returned
+ * suggestions list is capped (at 10 results, sorted by jumps then systemId).
+ *
+ * Stargates per system are bounded to avoid excessive ESI calls on
+ * highly-connected systems (hub systems can have 10+ stargates).
  */
-const LEVEL2_CAP = 30;
-const LEVEL3_CAP = 30;
 const STARGATES_PER_SYSTEM = 12;
 
 async function buildSystemCheck(
@@ -462,8 +499,6 @@ async function buildSystemCheck(
       // frontier: system IDs whose stargates we'll expand next.
       let frontier: number[] = [homeSystemId];
 
-      const levelCap = [Infinity, 15, LEVEL2_CAP, LEVEL3_CAP];
-
       for (let depth = 1; depth <= 3; depth++) {
         if (frontier.length === 0) break;
 
@@ -479,7 +514,9 @@ async function buildSystemCheck(
 
         const stargateResults = await Promise.allSettled(stargateJobs);
 
-        // Collect new (unseen) neighbor system IDs, deduplicated.
+        // Collect new (unseen) neighbour system IDs, deduplicated.
+        // No per-level cap — exploration is exhaustive.  distMap ensures
+        // each system is visited exactly once at its shortest distance.
         const newNeighbors = new Set<number>();
         for (const r of stargateResults) {
           if (r.status === "fulfilled" && !distMap.has(r.value)) {
@@ -487,9 +524,7 @@ async function buildSystemCheck(
           }
         }
 
-        // Apply per-level cap to keep ESI traffic bounded.
-        const cap = levelCap[depth] ?? LEVEL3_CAP;
-        const newNeighborList = [...newNeighbors].slice(0, cap);
+        const newNeighborList = [...newNeighbors];
 
         // Record distances before any async work so duplicates across
         // concurrent paths all land at the same depth.
